@@ -95,7 +95,7 @@ function drawManger(g) {
   g.setLineDash([S * 0.012, S * 0.03]); g.lineWidth = S * 0.008;
   g.beginPath(); g.moveTo(cx, cy - S * 0.26); g.lineTo(cx - S * 0.1, top - S * 0.2); g.stroke(); g.setLineDash([]);
 }
-function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * 0.9 / 1.5); return { cx, cy, T, x0: cx - T * 0.74 }; }
+function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * 0.9 / 1.5); return { cx, cy: cy + T * 0.08, T, x0: cx - T * 0.74 }; }
 function drawTrain(g) {
   const { cy, T, x0 } = trainBox();
   g.fillStyle = '#fff'; g.strokeStyle = '#fff';
@@ -261,6 +261,7 @@ function step(dt) {
   if (started && scene < 0 && clock - startedAt >= (RECORD ? INTRO : 0.6)) goScene(0);
   if (scene >= 0 && scene < SCENES.length - 1 && sceneT >= SCENES[scene].dur) goScene(scene + 1);
   const off = scene >= 0 && SCENES[scene].name === 'train' ? trainOffset(sceneT) : 0;
+  if (!RECORD && pointer.on && !down && clock - (pointer.t || 0) > .6) pointer.on = false;  // a resting mouse doesn't push
   const R = 150 * U, F = 5200 * U;
   const breathe = Math.sin(clock * 0.8) * 2 * U;
   for (const p of parts) {
@@ -475,7 +476,7 @@ const Sound = (() => {
 let down = null;
 function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 cv.addEventListener('pointerdown', e => { const [x, y] = pos(e); down = { x, y, t: performance.now() }; pointer.x = x; pointer.y = y; pointer.on = true; });
-cv.addEventListener('pointermove', e => { const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = e.pointerType === 'mouse' || !!down; });
+cv.addEventListener('pointermove', e => { const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = e.pointerType === 'mouse' || !!down; pointer.t = clock; });
 function end(e) {
   if (down) {
     const [x, y] = pos(e), moved = Math.hypot(x - down.x, y - down.y), dt = performance.now() - down.t;

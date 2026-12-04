@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>天国列车 · 圣诞互动</title>
+<meta name="theme-color" content="#050b1f">
+<style>
+  html,body{margin:0;height:100%;background:#050b1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="《天国列车》圣诞互动：台下拍手点亮星星、安静等来马槽、打节奏让列车进站、齐喊“上车”放出标题。"></canvas>
+<script>
+(() => {
+'use strict';
+const RECORD = false;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const SERIF = '"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",serif';
+
+// ---------- seeded random (the video must come out the same every time) ----------
+let seed = 20261220;
+function rand() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+
+// ---------- timeline ----------
+const INTRO = 2.5;
+const SCENES = [
+  { name: 'star',   dur: 12.5, cap: ['两千年前，救主降生'], small: '' },
+  { name: 'manger', dur: 14,   cap: ['今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11' },
+  { name: 'train',  dur: 14,   cap: ['列车来了，你上车吗？'], small: '' },
+  { name: 'title',  dur: 17,   cap: [], small: '' },
+];
+
+let W = 0, H = 0, DPR = 1, N = 0, U = 1;
+let parts = [], targets = [], bg = null, sprites = [], sky = [];
+let scene = -1, sceneT = 0, clock = 0, started = RECORD, startedAt = 0;
+const pointer = { x: -1e4, y: -1e4, on: false, ghost: false };
+
+// ---------- shapes, drawn on an offscreen canvas and sampled into points ----------
+function layout() {
+  const S = Math.min(W * 0.8, H * 0.6);
+  return { cx: W / 2, cy: H * 0.42, S };
+}
+function star4(g, x, y, top, side, bottom, waist) {
+  g.beginPath();
+  g.moveTo(x, y - top); g.lineTo(x + waist, y - waist); g.lineTo(x + side, y); g.lineTo(x + waist, y + waist);
+  g.lineTo(x, y + bottom); g.lineTo(x - waist, y + waist); g.lineTo(x - side, y); g.lineTo(x - waist, y - waist);
+  g.closePath(); g.fill();
+}
+function drawStar(g) {
+  const { cx, cy, S } = layout();
+  const y = cy - S * 0.05;
+  star4(g, cx, y, S * 0.36, S * 0.2, S * 0.48, S * 0.045);
+  g.save(); g.translate(cx, y); g.rotate(Math.PI / 4); star4(g, 0, 0, S * 0.13, S * 0.13, S * 0.13, S * 0.03); g.restore();
+  g.lineWidth = S * 0.012; g.strokeStyle = '#fff';
+  g.beginPath(); g.arc(cx, y, S * 0.085, 0, Math.PI * 2); g.stroke();
+  // hills of Bethlehem and a few little houses
+  const hy = cy + S * 0.5;
+  g.beginPath(); g.moveTo(cx - S * 0.9, hy + S * 0.04);
+  g.quadraticCurveTo(cx - S * 0.45, hy - S * 0.1, cx, hy); g.quadraticCurveTo(cx + S * 0.45, hy + S * 0.08, cx + S * 0.9, hy - S * 0.02); g.stroke();
+  [[-0.38, 0.07], [-0.3, 0.09], [0.24, 0.08], [0.33, 0.06]].forEach(([dx, h]) => {
+    const x = cx + dx * S, base = hy - S * 0.02 + Math.abs(dx) * S * 0.03, w = S * 0.06;
+    g.strokeRect(x - w / 2, base - h * S, w, h * S);
+    g.beginPath(); g.moveTo(x - w * 0.6, base - h * S); g.lineTo(x, base - h * S - w * 0.5); g.lineTo(x + w * 0.6, base - h * S); g.stroke();
+  });
+}
+function drawManger(g) {
+  const { cx, cy, S } = layout();
+  const top = cy + S * 0.08, bot = cy + S * 0.28;
+  g.lineWidth = S * 0.02; g.strokeStyle = '#fff'; g.lineCap = 'round';
+  // trough
+  g.beginPath(); g.moveTo(cx - S * 0.38, top); g.lineTo(cx - S * 0.28, bot); g.lineTo(cx + S * 0.28, bot); g.lineTo(cx + S * 0.38, top); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(cx - S * 0.33, top + (bot - top) * 0.5); g.lineTo(cx + S * 0.33, top + (bot - top) * 0.5); g.stroke();
+  // crossed legs
+  [[-1], [1]].forEach(([s]) => {
+    g.beginPath(); g.moveTo(cx + s * S * 0.34, top + S * 0.02); g.lineTo(cx + s * S * 0.16, cy + S * 0.5); g.stroke();
+    g.beginPath(); g.moveTo(cx + s * S * 0.18, top + S * 0.02); g.lineTo(cx + s * S * 0.38, cy + S * 0.5); g.stroke();
+  });
+  // hay sticking out
+  g.lineWidth = S * 0.01;
+  for (let i = 0; i < 13; i++) {
+    const x = cx - S * 0.36 + i * S * 0.06, a = (i % 2 ? 1 : -1) * (0.3 + 0.2 * (i % 3));
+    g.beginPath(); g.moveTo(x, top + S * 0.01); g.lineTo(x + Math.sin(a) * S * 0.06, top - Math.cos(a) * S * 0.05); g.stroke();
+  }
+  // the baby, wrapped
+  g.beginPath(); g.ellipse(cx + S * 0.04, top - S * 0.06, S * 0.2, S * 0.07, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx - S * 0.19, top - S * 0.08, S * 0.06, 0, Math.PI * 2); g.fill();
+  g.lineWidth = S * 0.01;
+  g.beginPath(); g.arc(cx - S * 0.19, top - S * 0.08, S * 0.105, 0, Math.PI * 2); g.stroke();
+  // the star above, and its beam
+  star4(g, cx, cy - S * 0.4, S * 0.09, S * 0.06, S * 0.12, S * 0.015);
+  g.setLineDash([S * 0.012, S * 0.03]); g.lineWidth = S * 0.008;
+  g.beginPath(); g.moveTo(cx, cy - S * 0.26); g.lineTo(cx - S * 0.1, top - S * 0.2); g.stroke(); g.setLineDash([]);
+}
+function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * 0.9 / 1.5); return { cx, cy: cy + T * 0.08, T, x0: cx - T * 0.74 }; }
+function drawTrain(g) {
+  const { cy, T, x0 } = trainBox();
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+  // locomotive: boiler, chimney, cab, cow-catcher
+  g.beginPath(); g.roundRect(x0, cy - T * 0.05, T * 0.5, T * 0.22, T * 0.06); g.fill();
+  g.fillRect(x0 + T * 0.08, cy - T * 0.17, T * 0.07, T * 0.13);
+  g.fillRect(x0 + T * 0.06, cy - T * 0.2, T * 0.11, T * 0.04);
+  g.fillRect(x0 + T * 0.26, cy - T * 0.1, T * 0.06, T * 0.06);
+  g.fillRect(x0 + T * 0.46, cy - T * 0.2, T * 0.24, T * 0.37);
+  g.fillRect(x0 + T * 0.43, cy - T * 0.24, T * 0.3, T * 0.04);
+  g.clearRect(x0 + T * 0.51, cy - T * 0.15, T * 0.14, T * 0.1);
+  g.beginPath(); g.moveTo(x0 + T * 0.02, cy + T * 0.17); g.lineTo(x0 - T * 0.07, cy + T * 0.28); g.lineTo(x0 + T * 0.06, cy + T * 0.28); g.closePath(); g.fill();
+  // carriage with lit windows (cut out) and a door
+  const cx0 = x0 + T * 0.78;
+  g.fillRect(cx0, cy - T * 0.14, T * 0.66, T * 0.31);
+  g.beginPath(); g.moveTo(cx0 - T * 0.02, cy - T * 0.14); g.quadraticCurveTo(cx0 + T * 0.33, cy - T * 0.26, cx0 + T * 0.68, cy - T * 0.14); g.closePath(); g.fill();
+  for (let i = 0; i < 3; i++) g.clearRect(cx0 + T * (0.05 + i * 0.13), cy - T * 0.08, T * 0.09, T * 0.1);
+  g.clearRect(cx0 + T * 0.47, cy - T * 0.09, T * 0.12, T * 0.24);
+  g.fillRect(x0 + T * 0.7, cy + T * 0.08, T * 0.08, T * 0.03);
+  // wheels
+  g.lineWidth = T * 0.022;
+  [x0 + T * 0.1, x0 + T * 0.27, x0 + T * 0.55, cx0 + T * 0.12, cx0 + T * 0.54].forEach((x, i) => {
+    const r = i === 2 ? T * 0.09 : T * 0.07;
+    g.beginPath(); g.arc(x, cy + T * 0.27 - r + T * 0.07, r, 0, Math.PI * 2); g.stroke();
+  });
+  g.beginPath(); g.moveTo(x0 + T * 0.1, cy + T * 0.27); g.lineTo(x0 + T * 0.55, cy + T * 0.25); g.stroke();
+  // steam
+  g.lineWidth = T * 0.012;
+  [[0.13, -0.3, 0.05], [0.22, -0.4, 0.07], [0.36, -0.47, 0.09]].forEach(([dx, dy, r]) => {
+    g.beginPath(); g.arc(x0 + T * dx, cy + T * dy, T * r, 0, Math.PI * 2); g.stroke();
+  });
+}
+function drawPlatform(g) {
+  const { cy, T, x0 } = trainBox();
+  const y = cy + T * 0.36;
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+  g.fillRect(W * 0.04, y, W * 0.92, T * 0.018);
+  g.lineWidth = T * 0.008; g.setLineDash([T * 0.03, T * 0.03]);
+  g.beginPath(); g.moveTo(W * 0.04, y + T * 0.06); g.lineTo(W * 0.96, y + T * 0.06); g.stroke(); g.setLineDash([]);
+  // a station lamp on the left
+  const lx = Math.max(W * 0.06, x0 - T * 0.2);
+  g.fillRect(lx, y - T * 0.5, T * 0.012, T * 0.5);
+  g.beginPath(); g.arc(lx + T * 0.006, y - T * 0.53, T * 0.035, 0, Math.PI * 2); g.fill();
+}
+function drawTitle(g) {
+  const { cx, cy } = layout();
+  const fs = Math.min(W * 0.2, H * 0.22);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `900 ${fs}px ${SERIF}`;
+  g.fillText('天国列车', cx, cy);
+  star4(g, cx, cy - fs * 0.9, fs * 0.16, fs * 0.1, fs * 0.2, fs * 0.025);
+  g.fillRect(cx - fs * 1.3, cy + fs * 0.66, fs * 2.6, Math.max(2, fs * 0.02));
+}
+
+function sample(drawFn) {
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
+  const g = oc.getContext('2d'); g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+  drawFn(g);
+  const d = g.getImageData(0, 0, W, H).data;
+  const step = Math.max(2, Math.round(Math.min(W, H) / 380));
+  const pts = [];
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+    if (d[(y * W + x) * 4 + 3] > 128) {
+      // how solid is the neighbourhood? thin lines stay bright, big filled areas are dimmed so they don't burn out
+      let n = 0, m = 0; const rr = step * 4;
+      for (let oy = -rr; oy <= rr; oy += step) for (let ox = -rr; ox <= rr; ox += step) {
+        const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; m++; if (d[(yy * W + xx) * 4 + 3] > 128) n++; }
+      const fill = n / m;
+      if (fill > .6 && rand() < (fill - .6) * 1.1) continue;
+      pts.push([x + (rand() - .5) * step, y + (rand() - .5) * step, 1.25 - .6 * fill]);
+    }
+  }
+  return pts;
+}
+function buildTargets() {
+  const sets = [];
+  for (const sc of SCENES) {
+    let groups;
+    if (sc.name === 'star') groups = [[sample(drawStar), 0]];
+    else if (sc.name === 'manger') groups = [[sample(drawManger), 0]];
+    else if (sc.name === 'train') groups = [[sample(drawTrain), 1], [sample(drawPlatform), 0]];
+    else groups = [[sample(drawTitle), 0]];
+    const want = Math.round(N * 0.86);
+    const total = groups.reduce((a, [p]) => a + p.length, 0);
+    let list = [];
+    for (const [p, grp] of groups) {
+      const k = Math.min(p.length, Math.round(want * p.length / total));
+      for (let i = 0; i < k; i++) { const j = i + Math.floor(rand() * (p.length - i)); [p[i], p[j]] = [p[j], p[i]]; list.push([p[i][0], p[i][1], grp, p[i][2]]); }
+    }
+    sets.push(list);
+  }
+  return sets;
+}
+
+// ---------- particles ----------
+const COLORS = [[255, 206, 122], [255, 206, 122], [255, 214, 140], [255, 242, 218], [205, 222, 255]];
+function makeSprite(c) {
+  const s = 64, o = document.createElement('canvas'); o.width = o.height = s;
+  const g = o.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, `rgba(${c},1)`); gr.addColorStop(.45, `rgba(${c},.35)`); gr.addColorStop(1, `rgba(${c},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, s, s); return o;
+}
+function makeBg() {
+  const o = document.createElement('canvas'); o.width = W * DPR; o.height = H * DPR;
+  const g = o.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, o.height);
+  gr.addColorStop(0, '#040918'); gr.addColorStop(.55, '#0a1736'); gr.addColorStop(1, '#16264f');
+  g.fillStyle = gr; g.fillRect(0, 0, o.width, o.height);
+  const v = g.createRadialGradient(o.width / 2, o.height * .45, 0, o.width / 2, o.height * .45, Math.max(o.width, o.height) * .7);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,8,.55)'); g.fillStyle = v; g.fillRect(0, 0, o.width, o.height);
+  return o;
+}
+function resize() {
+  DPR = RECORD ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  W = RECORD ? 1920 : window.innerWidth; H = RECORD ? 1080 : window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  if (RECORD) { cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  U = Math.min(W, H) / 900;
+  const want = W * H < 600000 ? 2600 : 4200;
+  if (want !== N) {
+    N = want; parts = [];
+    for (let i = 0; i < N; i++) {
+      const ci = Math.floor(rand() * COLORS.length);
+      parts.push({ x: rand() * W, y: rand() * H, vx: 0, vy: 0, tx: 0, ty: 0, grp: 0, amb: true,
+        hx: rand(), hy: rand(), dens: 1, c: ci, r: (0.9 + rand() * 1.5), ph: rand() * 6.283, sp: 0.6 + rand() * 1.6, delay: 0 });
+    }
+  } else for (const p of parts) { p.x = Math.min(p.x, W); p.y = Math.min(p.y, H); }
+  sky = []; for (let i = 0; i < 140; i++) sky.push([rand() * W, rand() * H * .9, rand() * 1.1 + .3, rand() * 6.28]);
+  bg = makeBg();
+  targets = buildTargets();
+  if (scene >= 0) assign(scene, false);
+}
+function assign(si, kick) {
+  const list = targets[si];
+  const order = parts.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const { cx, cy } = layout();
+  order.forEach((pi, k) => {
+    const p = parts[pi];
+    if (k < list.length) { p.tx = list[k][0]; p.ty = list[k][1]; p.grp = list[k][2]; p.dens = list[k][3]; p.amb = false; p.rank = k / list.length; }
+    else { p.amb = true; p.grp = 0; }
+    if (kick) {
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) + 1;
+      const f = (60 + rand() * 160) * U;
+      p.vx += dx / d * f + (rand() - .5) * 80 * U; p.vy += dy / d * f + (rand() - .5) * 80 * U;
+      p.delay = rand() * 0.9;
+    }
+  });
+}
+
+// ---------- sound (Web Audio; the same code renders the video's soundtrack) ----------
+const Sound = (() => {
+  const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const hz = n => 440 * Math.pow(2, (NOTE[n[0]] + (n[1] === '#' ? 1 : 0) + 12 * (+n.slice(-1) + 1) - 69) / 12);
+  // "Jesus Loves Me", William B. Bradbury (1862), public domain
+  const JLM = [[['G4',1],['E4',1],['E4',1],['D4',1]],[['E4',1],['G4',1],['G4',2]],[['A4',1],['A4',1],['C5',1],['A4',1]],[['A4',1],['G4',1],['G4',2]],
+    [['G4',1],['E4',1],['E4',1],['D4',1]],[['E4',1],['G4',1],['G4',2]],[['A4',1],['A4',1],['G4',1],['C4',1]],[['E4',1],['D4',1],['C4',2]],
+    [['G4',1],['E4',1],['G4',1],['A4',1]],[['C5',4]],[['G4',1],['E4',1],['E4',1],['D4',1]],[['D4',4]],
+    [['G4',1],['E4',1],['G4',1],['A4',1]],[['C5',4]],[['A4',1],['G4',1],['C4',1],['E4',1]],[['D4',2],['C4',2]]];
+  const CH = ['C','C','F','C','C','C','F','GC','C','F','C','G','C','F','FC','GC'];
+  const CHN = { C: ['C3','G3','E4'], F: ['F2','C3','A3'], G: ['G2','D3','B3'] };
+  const up = (n, k) => n.slice(0, -1) + (+n.slice(-1) + k);
+  let ac = null, out = null, wet = null, melodyEnd = 0;
+
+  function graph(c) {
+    const master = c.createGain(); master.gain.value = .9;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+    master.connect(comp); comp.connect(c.destination);
+    const conv = c.createConvolver(); const len = Math.floor(c.sampleRate * 3.2);
+    const ir = c.createBuffer(2, len, c.sampleRate); let s = 99;
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) { s = (s * 16807) % 2147483647; d[i] = ((s / 2147483647) * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 900 ? 0 : 1); } }
+    conv.buffer = ir; const wg = c.createGain(); wg.gain.value = .5; conv.connect(wg); wg.connect(master);
+    return { dry: master, wet: conv };
+  }
+  function voice(c, g, t, freq, type, a, peak, dec, dur) {
+    const o = c.createOscillator(); o.type = type; o.frequency.value = freq;
+    const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(peak, t + a);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+    o.connect(e); e.connect(g.dry); e.connect(g.wet); o.start(t); o.stop(t + a + dec + .05);
+  }
+  function musicbox(c, g, t, n, v) {
+    const f = hz(n);
+    voice(c, g, t, f, 'sine', .004, .2 * v, 2.2, 0);
+    voice(c, g, t, f * 2, 'sine', .004, .06 * v, .8, 0);
+    voice(c, g, t, f * 4.07, 'sine', .002, .025 * v, .25, 0);
+  }
+  function bell(c, g, t, n, v) {
+    const f = hz(n);
+    [[.5, .3, 5], [1, 1, 4], [1.19, .25, 2.6], [2, .45, 2.4], [2.76, .3, 1.6], [5.4, .14, .8], [8.93, .07, .5]]
+      .forEach(([k, a, d]) => voice(c, g, t, f * k, 'sine', .003, .13 * a * v, d, 0));
+  }
+  function pad(c, g, t, notes, d, v) {
+    notes.forEach(n => [-4, 0, 5].forEach(cents => {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(n); o.detune.value = cents;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+      const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.018 * v, t + 1.2);
+      e.gain.setValueAtTime(.018 * v, t + d); e.gain.linearRampToValueAtTime(0, t + d + 1.6);
+      o.connect(lp); lp.connect(e); e.connect(g.dry); e.connect(g.wet); o.start(t); o.stop(t + d + 1.7);
+    }));
+  }
+  function noise(c, t, d) {
+    const len = Math.floor(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0);
+    let last = 0, s = 7; for (let i = 0; i < len; i++) { s = (s * 16807) % 2147483647; last = (last + .02 * ((s / 2147483647) * 2 - 1)) / 1.02; x[i] = last * 3.5; }
+    const src = c.createBufferSource(); src.buffer = b; src.start(t); return src;
+  }
+  function train(c, g, t) {
+    const n = noise(c, t, 7), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.5, t + 1.2); e.gain.linearRampToValueAtTime(.35, t + 4.5); e.gain.linearRampToValueAtTime(0, t + 6.8);
+    const pn = c.createStereoPanner ? c.createStereoPanner() : null;
+    n.connect(lp); lp.connect(e);
+    if (pn) { pn.pan.setValueAtTime(.8, t); pn.pan.linearRampToValueAtTime(0, t + 5.8); e.connect(pn); pn.connect(g.dry); } else e.connect(g.dry);
+    let k = t + .7, gap = .28;
+    while (k < t + 6) {
+      [0, .11].forEach(o => {
+        const cl = noise(c, k + o, .12), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.2;
+        const ce = c.createGain(); const lv = .9 * Math.max(.15, 1 - (k - t) / 7);
+        ce.gain.setValueAtTime(lv, k + o); ce.gain.exponentialRampToValueAtTime(.001, k + o + .1);
+        cl.connect(bp); bp.connect(ce); ce.connect(g.dry);
+      });
+      k += gap; gap *= 1.13;
+    }
+    const h = noise(c, t + 5.6, 1.4), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+    const he = c.createGain(); he.gain.setValueAtTime(0, t + 5.6); he.gain.linearRampToValueAtTime(.5, t + 5.8); he.gain.exponentialRampToValueAtTime(.001, t + 7);
+    h.connect(hp); hp.connect(he); he.connect(g.dry); he.connect(g.wet);
+  }
+  function melody(c, g, t0) {
+    const beat = 60 / 72; let t = t0;
+    JLM.forEach((bar, i) => {
+      bar.forEach(([n, b]) => { musicbox(c, g, t, up(n, 1), .9); t += b * beat; });
+      const halves = CH[i].split(''), bt = t0 + i * 4 * beat;
+      halves.forEach((h, k) => pad(c, g, bt + k * 4 * beat / halves.length, CHN[h], 4 * beat / halves.length, 1));
+    });
+    pad(c, g, t, ['C3', 'G3', 'C4', 'E4'], 3.5, 1.1); musicbox(c, g, t, 'C6', .7);
+    return t + 5;
+  }
+  function sceneSfx(c, g, si, t) {
+    if (si === 0) { bell(c, g, t, 'G4', .8); bell(c, g, t + .02, 'D6', .25); }
+    if (si === 1) bell(c, g, t, 'C5', .7);
+    if (si === 2) { musicbox(c, g, t, 'E6', 1.4); musicbox(c, g, t + .55, 'C6', 1.4); train(c, g, t + .4); }
+    if (si === 3) { bell(c, g, t, 'G3', .9); bell(c, g, t + 2, 'G3', 1); bell(c, g, t + 4, 'C4', 1.1); }
+  }
+  return {
+    start() {
+      if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = graph(ac); }
+      if (ac.state === 'suspended') ac.resume();
+      if (ac.currentTime > melodyEnd) melodyEnd = melody(ac, out, ac.currentTime + .7);
+    },
+    ensure() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = graph(ac); } if (ac.state === 'suspended') ac.resume(); },
+    phrase(nb) { if (!ac) return; const beat = 60 / 72; let t = ac.currentTime + .1; JLM.slice(0, nb).forEach(bar => bar.forEach(([n, b]) => { musicbox(ac, out, t, up(n, 1), .9); t += b * beat; })); },
+    chime() { if (!ac) return; const t = ac.currentTime + .05; musicbox(ac, out, t, 'E6', 1.4); musicbox(ac, out, t + .55, 'C6', 1.4); },
+    scene(si) { if (ac && out) sceneSfx(ac, out, si, ac.currentTime + .05); },
+    // the whole 60-second soundtrack rendered offline for the video
+    async offline(times) {
+      const sr = 48000, c = new OfflineAudioContext(2, sr * 60, sr), g = graph(c);
+      melody(c, g, times[0]); times.forEach((t, i) => sceneSfx(c, g, i, t));
+      const buf = await c.startRendering();
+      const L = buf.getChannelData(0), R = buf.getChannelData(1), pcm = new Int16Array(L.length * 2);
+      for (let i = 0; i < L.length; i++) { pcm[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; pcm[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
+      let s = ''; const u8 = new Uint8Array(pcm.buffer);
+      for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      return btoa(s);
+    }
+  };
+})();
+
+// ---------- the audience drives it: four stages, each listened for through the microphone ----------
+const STAGES = [
+  { shape: 0, prompt: '大家一起拍手，把星星点亮！', sub: '掌声越响，星星越亮', meter: '掌声', mark: .18, done: ['两千年前，救主降生'], small: '', hold: 6 },
+  { shape: 1, prompt: '嘘——请大家安静下来', sub: '等全场都安静……', meter: '声音', mark: .16, done: ['今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11', hold: 10 },
+  { shape: 2, prompt: '一起拍手、跺脚：哐当、哐当！', sub: '节奏越快，列车来得越快', meter: '节奏', mark: .28, done: ['列车来了，你上车吗？'], small: '', hold: 6 },
+  { shape: 3, prompt: '大家一起大声喊：“上车！”', sub: '', meter: '喊声', mark: .62, done: ['主日学圣诞哑剧 · 现在开演'], small: '', hold: 1e9 },
+];
+let mode = 'start';            // start → calib → play
+let st = -1, stT = 0, prog = 0, shown = 0, doneAt = -1, pausedUntil = 0, fired = false;
+let floorDb = -60, sens = 0, lvl = 0, lvlSlow = 0, lastBeat = -9, holdLoud = 0, beatFlash = 0, lastDb = -99;
+let micAc = null, an = null, abuf = null, micOk = false, calib = [], calibFrom = 0;
+let msg = '', msgUntil = 0, help = false;
+
+function say(t, s = 3) { msg = t; msgUntil = clock + s; }
+
+function startShow() {
+  if (mode !== 'start') return;
+  mode = 'calib'; calib = []; calibFrom = clock;
+  Sound.ensure();
+  try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+  const A = window.AudioContext || window.webkitAudioContext;
+  micAc = new A(); micAc.resume && micAc.resume();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return micFail();
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    .then(s => {
+      const src = micAc.createMediaStreamSource(s);
+      an = micAc.createAnalyser(); an.fftSize = 1024; abuf = new Float32Array(an.fftSize);
+      src.connect(an); micOk = true; calibFrom = clock;
+    })
+    .catch(micFail);
+}
+function micFail() {
+  micOk = false; mode = 'play'; beginStage(0);
+  say('没有拿到麦克风，可以按空格键一步步推进', 10);
+}
+
+function readLevel(dt) {
+  let raw = 0;
+  if (an) {
+    an.getFloatTimeDomainData(abuf);
+    let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
+    lastDb = 20 * Math.log10(Math.sqrt(s / abuf.length) + 1e-9);
+    if (mode === 'calib') calib.push(lastDb);
+    else if (lastDb < floorDb) floorDb += (lastDb - floorDb) * .02;  // the room got quieter: follow it down slowly
+    raw = (lastDb - floorDb - 4 + sens * 3) / 24;
+  }
+  if (typeof window.__fake === 'number') raw = window.__fake;
+  raw = Math.max(0, Math.min(1, raw));
+  lvl += (raw - lvl) * Math.min(1, dt * (raw > lvl ? 30 : 6));
+  return lvl;
+}
+
+function beginStage(i) {
+  st = i; stT = 0; prog = 0; shown = 0; doneAt = -1; holdLoud = 0; fired = false;
+  pausedUntil = clock + (i === 0 ? .8 : 3);   // give people time to read the new prompt
+  const sh = i === 3 ? 2 : STAGES[i].shape;            // while they shout, the train stays on screen
+  if (scene !== sh) { scene = sh; sceneT = 0; assign(sh, true); }
+  if (i === 3) shown = 1;
+}
+function complete() {
+  if (doneAt >= 0) return;
+  prog = 1; doneAt = stT; pausedUntil = clock + 4;
+  if (st === 0) Sound.scene(0);
+  if (st === 1) { Sound.scene(1); setTimeout(() => Sound.phrase(4), 900); }
+  if (st === 2) Sound.chime();
+  if (st === 3) fireworks();
+}
+function fireworks() {
+  fired = true; scene = 3; sceneT = 0; assign(3, true);
+  const { cx, cy } = layout();
+  for (const p of parts) {
+    const a = rand() * Math.PI * 2, v = (350 + rand() * 1100) * U;
+    p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 200 * U;
+    p.x = cx + (rand() - .5) * 60 * U; p.y = cy + (rand() - .5) * 60 * U;
+    p.delay = .7 + rand() * 1.1;
+  }
+  Sound.scene(3);
+}
+
+function listen(dt) {
+  const n = readLevel(dt);
+  if (mode === 'calib' && micOk && clock - calibFrom > 2.5) {
+    const s = calib.slice().sort((a, b) => a - b); floorDb = s[Math.floor(s.length * .5)] || -60;
+    mode = 'play'; beginStage(0);
+  }
+  if (mode !== 'play' || st < 0) return n;
+  stT += dt;
+  if (doneAt < 0 && clock > pausedUntil) {
+    if (st === 0) prog += n > STAGES[0].mark ? (n - .1) * dt * .22 : -dt * .015;
+    if (st === 1) prog += n < STAGES[1].mark ? dt / 6 : (n > .3 ? -dt * .6 * n : 0);
+    if (st === 2) {
+      if (n - lvlSlow > .16 && n > STAGES[2].mark && clock - lastBeat > .18) { prog += 1 / 20; lastBeat = clock; beatFlash = 1; }
+      if (n > .45) prog += dt * .012;
+    }
+    if (st === 3) { holdLoud = n > STAGES[3].mark ? holdLoud + dt : Math.max(0, holdLoud - dt * .5); prog = holdLoud / .4; }
+    prog = Math.max(0, Math.min(1, prog));
+    if (prog >= 1) complete();
+  }
+  if (st !== 3) shown += (prog - shown) * Math.min(1, dt * (st === 2 ? 2 : 3));
+  if (doneAt >= 0 && st < 3 && stT - doneAt > STAGES[st].hold) beginStage(st + 1);
+  lvlSlow += (n - lvlSlow) * Math.min(1, dt * 4);
+  beatFlash = Math.max(0, beatFlash - dt * 3);
+  return n;
+}
+
+// ---------- simulation ----------
+function step(dt) {
+  clock += dt; sceneT += dt;
+  const n = listen(dt);
+  const att = st < 0 ? 0 : (st === 3 ? 1 : shown);
+  const off = scene === 2 && st === 2 ? W * 1.05 * Math.pow(1 - shown, 1.3) : 0;
+  const R = 150 * U, F = 5200 * U, breathe = Math.sin(clock * .8) * 2 * U;
+  if (pointer.on && clock - (pointer.t || 0) > .6 && !pointer.touch) pointer.on = false;
+  if (clock - (pointer.t || 0) > 2 && cv.style.cursor !== 'none') cv.style.cursor = 'none';
+  const shiver = st === 1 && doneAt < 0 && n > .3 ? n * 1400 * U : 0;
+  for (const p of parts) {
+    let tx, ty, K = 16, D = 4.2;
+    const on = !p.amb && scene >= 0 && p.rank <= att + 1e-6;
+    if (!on) {
+      tx = p.hx * W + Math.sin(clock * .21 * p.sp + p.ph) * 40 * U;
+      ty = p.hy * H + Math.cos(clock * .17 * p.sp + p.ph * 1.3) * 30 * U;
+      K = .8; D = 1.4;
+    } else {
+      tx = p.tx + (p.grp === 1 ? off : 0) + Math.sin(clock * 1.3 + p.ph) * 1.2 * U;
+      ty = p.ty + breathe * (p.ty / H - .45) + Math.cos(clock * 1.1 + p.ph) * 1.2 * U;
+      if (sceneT < p.delay) { K = fired ? .05 : 1.5; D = fired ? .6 : 1.2; }
+      if (shiver) { p.vx += (rand() - .5) * shiver * dt * 10; p.vy += (rand() - .5) * shiver * dt * 10; }
+    }
+    p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
+    if (fired && sceneT < p.delay) p.vy += 260 * U * dt;  // fireworks fall a little before they gather
+    if (pointer.on) {
+      const dx = p.x - pointer.x, dy = p.y - pointer.y, d2 = dx * dx + dy * dy;
+      if (d2 < R * R) { const d = Math.sqrt(d2) + .01, f = 1 - d / R, a = f * f * F * dt; p.vx += dx / d * a; p.vy += dy / d * a; }
+    }
+    const damp = Math.exp(-D * dt); p.vx *= damp; p.vy *= damp;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+}
+
+// ---------- drawing ----------
+function fadeIn(t, a, b) { return Math.max(0, Math.min(1, (t - a) / (b - a))); }
+function text(str, x, y, size, weight, color, alpha, glow) {
+  if (alpha <= 0 || !str) return;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+  if (glow) { ctx.shadowColor = 'rgba(255,195,100,.6)'; ctx.shadowBlur = size * .5; }
+  ctx.font = `${weight} ${size}px ${SERIF}`; ctx.fillText(str, x, y, W * .94); ctx.restore();
+}
+function meter(label, v, mark, a, quiet) {
+  if (a <= 0) return;
+  const w = Math.min(W * .4, 560), h = Math.max(8, 12 * U), x = (W - w) / 2, y = H * .93;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(255,240,215,.14)'; ctx.beginPath(); ctx.roundRect(x, y - h / 2, w, h, h / 2); ctx.fill();
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  if (quiet) { g.addColorStop(0, '#9fd3ff'); g.addColorStop(1, '#ff8a6a'); } else { g.addColorStop(0, '#ffcf7a'); g.addColorStop(1, '#fff3d6'); }
+  ctx.fillStyle = g; ctx.shadowColor = 'rgba(255,200,110,.8)'; ctx.shadowBlur = 14 * U * (beatFlash + .3);
+  ctx.beginPath(); ctx.roundRect(x, y - h / 2, Math.max(h, w * v), h, h / 2); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#fff4dc'; ctx.globalAlpha = a * .8;
+  ctx.fillRect(x + w * mark - 1, y - h * 1.1, 2, h * 2.2);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = `400 ${Math.max(13, 20 * U)}px ${SERIF}`;
+  ctx.fillText(label, x - 14 * U, y);
+  ctx.textAlign = 'left'; ctx.fillText(quiet ? '越安静越好' : '', x + w + 14 * U, y);
+  ctx.restore();
+}
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.drawImage(bg, 0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for (const [x, y, r, ph] of sky) { ctx.globalAlpha = .25 + .25 * Math.sin(clock * 1.3 + ph); ctx.fillRect(x, y, r, r); }
+  const { cx, cy, S } = layout();
+  const live = st === 0 && doneAt < 0 ? lvl : 0;
+  let glow = 0;
+  if (scene >= 0 && st >= 0) glow = (st === 3 ? 1 : shown) * (scene === 0 ? .55 + live * .6 : scene === 3 ? .4 : .22);
+  if (glow > 0) {
+    const gy = scene === 0 ? cy - S * .05 : scene === 1 ? cy + S * .02 : cy;
+    const gr = ctx.createRadialGradient(cx, gy, 0, cx, gy, S * .9);
+    gr.addColorStop(0, `rgba(255,196,110,${.32 * glow})`); gr.addColorStop(.4, `rgba(255,170,90,${.1 * glow})`); gr.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const att = st < 0 ? 0 : (st === 3 ? 1 : shown);
+  for (const p of parts) {
+    const on = !p.amb && scene >= 0 && p.rank <= att + 1e-6;
+    const tw = .7 + .3 * Math.sin(clock * p.sp * 2 + p.ph);
+    const sp = Math.min(1, Math.hypot(p.vx, p.vy) / (400 * U));
+    const a = (on ? .74 * p.dens * (scene === 0 && st === 0 ? .7 + .7 * live : 1) : .38) * tw;
+    const r = p.r * U * (on ? 3.0 : 2.6) * (1 + sp * .6);
+    ctx.globalAlpha = Math.min(1, a); ctx.drawImage(sprites[p.c], p.x - r, p.y - r, r * 2, r * 2);
+  }
+  const big = Math.max(20, Math.min(W * .05, H * .062)), mid = Math.max(15, big * .55);
+  if (mode === 'start' || mode === 'calib') {
+    text('天国列车', W / 2, H * .4, big * 1.6, 900, '#ffe2a8', .95, true);
+    text('圣诞互动 · 请台下一起参与', W / 2, H * .4 + big * 1.3, mid, 400, '#fff4dc', .75);
+    if (mode === 'start') text('点击屏幕开始（会请求使用麦克风）', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .55 + .35 * Math.sin(clock * 2.4));
+    else text('正在听现场的声音，请稍等……', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .8);
+    text('空格 下一步 · ← 上一步 · ↑↓ 灵敏度 · C 重新校准 · R 从头 · H 帮助 · F 全屏', W / 2, H - Math.max(24, H * .04), Math.max(12, mid * .6), 400, '#fff4dc', .4);
+  } else if (st >= 0) {
+    const s = STAGES[st];
+    const pa = doneAt < 0 ? fadeIn(stT, .3, 1.1) : 1 - fadeIn(stT - doneAt, 0, .6);
+    text(s.prompt, W / 2, H * .085, big, 700, '#fff4dc', pa, true);
+    text(s.sub, W / 2, H * .085 + big * 1.15, mid, 400, '#fff4dc', pa * .7);
+    meter(s.meter, lvl, s.mark, pa, st === 1);
+    if (doneAt >= 0) {
+      const ca = fadeIn(stT - doneAt, st === 3 ? 2.8 : .8, st === 3 ? 4 : 1.8);
+      s.done.forEach((l, i) => text(l, W / 2, H * .83 + i * big * 1.3, big * .95, 600, '#fff4dc', ca, true));
+      text(s.small, W / 2, H * .83 + s.done.length * big * 1.1, mid * .8, 400, '#fff4dc', ca * .7);
+    }
+  }
+  if (clock < msgUntil) text(msg, W / 2, H * .965, Math.max(13, mid * .75), 400, '#ffe2a8', Math.min(1, (msgUntil - clock) * 2));
+  if (help) {
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .85; ctx.fillStyle = '#040918';
+    ctx.fillRect(16, 16, 330, 196); ctx.globalAlpha = 1; ctx.fillStyle = '#fff4dc'; ctx.font = `400 14px ${SERIF}`;
+    [`麦克风：${micOk ? '已连接' : '未连接'}`, `现场声音 ${lastDb.toFixed(1)} dB · 底噪 ${floorDb.toFixed(1)} dB`, `音量 ${(lvl * 100).toFixed(0)}% · 灵敏度 ${sens >= 0 ? '+' : ''}${sens}`,
+      `第 ${st + 1} 步 · 进度 ${(prog * 100).toFixed(0)}%`, '空格/→ 完成这一步或进入下一步', '← 上一步 · R 从头 · C 重新校准', '↑↓ 灵敏度 · F 全屏 · H 关闭帮助']
+      .forEach((l, i) => ctx.fillText(l, 30, 42 + i * 24));
+    ctx.restore();
+  }
+}
+
+// ---------- operator keys and touch ----------
+function next() {
+  if (mode === 'start') return startShow();
+  if (mode === 'calib') { floorDb = -60; mode = 'play'; beginStage(0); return; }
+  if (doneAt < 0) complete(); else if (st < 3) beginStage(st + 1);
+}
+window.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === ' ' || k === 'ArrowRight' || k === 'Enter' || k === 'PageDown') { e.preventDefault(); next(); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { if (mode === 'play') beginStage(Math.max(0, st - (doneAt >= 0 || st === 0 ? 0 : 1))); }
+  else if (k === 'ArrowUp') { sens = Math.min(6, sens + 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更容易触发）`); }
+  else if (k === 'ArrowDown') { sens = Math.max(-6, sens - 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更难触发）`); }
+  else if (k === 'r' || k === 'R') { if (mode === 'play') beginStage(0); }
+  else if (k === 'c' || k === 'C') { if (micOk) { mode = 'calib'; calib = []; calibFrom = clock; say('请全场安静 3 秒，正在重新校准'); } }
+  else if (k === 'h' || k === 'H') help = !help;
+  else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) {} }
+});
+function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cv.addEventListener('pointerdown', e => { if (mode === 'start') return startShow(); const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = true; pointer.t = clock; pointer.touch = e.pointerType !== 'mouse'; });
+cv.addEventListener('pointermove', e => { const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = e.pointerType === 'mouse' || e.buttons > 0; pointer.t = clock; cv.style.cursor = ''; });
+cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { pointer.on = false; pointer.touch = false; } });
+cv.addEventListener('pointerleave', () => { pointer.on = false; });
+
+// ---------- run ----------
+function init() {
+  sprites = COLORS.map(c => makeSprite(c.join(',')));
+  resize();
+  let last = performance.now();
+  window.addEventListener('resize', () => resize());
+  (function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    step(dt); render(); requestAnimationFrame(loop);
+  })(last);
+  window.__state = () => ({ mode, st, prog, shown, doneAt, lvl, scene, micOk });
+}
+
+(document.fonts && document.fonts.load ? Promise.all([document.fonts.load(`900 100px ${SERIF}`), document.fonts.load(`600 40px ${SERIF}`)]).catch(() => {}) : Promise.resolve()).then(init);
+})();
+</script>
+</body>
+</html>
