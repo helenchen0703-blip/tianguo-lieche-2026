@@ -11,186 +11,215 @@
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="《天国列车》圣诞互动：台下拍手点亮星星、安静等来马槽、打节奏让列车进站、齐喊“上车”放出标题。"></canvas>
+<canvas id="c" aria-label="《天国列车》圣诞互动：台下观众用声音一起讲圣诞故事——圣诞快乐、夜风、小羊、拍手、哈利路亚、牛叫、安静、哐当、汽笛、上车——最后引入哑剧。"></canvas>
 <script>
 (() => {
 'use strict';
-const RECORD = false;
+// 《天国列车》圣诞互动 · 约 3 分钟。台下观众用声音一起讲圣诞故事，最后引入哑剧。
+// 电脑麦克风只听“多响、多久、什么节奏”，每一步要发什么声音写在大屏上，由主持人带着喊。
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const SERIF = '"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",serif';
-
-// ---------- seeded random (the video must come out the same every time) ----------
 let seed = 20261220;
 function rand() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
 
-// ---------- timeline ----------
-const INTRO = 2.5;
-const SCENES = [
-  { name: 'star',   dur: 12.5, cap: ['两千年前，救主降生'], small: '' },
-  { name: 'manger', dur: 14,   cap: ['今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11' },
-  { name: 'train',  dur: 14,   cap: ['列车来了，你上车吗？'], small: '' },
-  { name: 'title',  dur: 17,   cap: [], small: '' },
-];
-
 let W = 0, H = 0, DPR = 1, N = 0, U = 1;
-let parts = [], targets = [], bg = null, sprites = [], sky = [];
-let scene = -1, sceneT = 0, clock = 0, started = RECORD, startedAt = 0;
-const pointer = { x: -1e4, y: -1e4, on: false, ghost: false };
+let parts = [], sets = {}, bg = null, sprites = [], sky = [];
+let scene = '', sceneT = 0, clock = 0;
+const pointer = { x: -1e4, y: -1e4, on: false, t: -9, touch: false };
 
-// ---------- shapes, drawn on an offscreen canvas and sampled into points ----------
-function layout() {
-  const S = Math.min(W * 0.8, H * 0.6);
-  return { cx: W / 2, cy: H * 0.42, S };
-}
+// ================= drawings (white on an offscreen canvas, then sampled into particles) =================
+function layout() { return { cx: W / 2, cy: H * 0.5, S: Math.min(W * 0.8, H * 0.5) }; }
 function star4(g, x, y, top, side, bottom, waist) {
   g.beginPath();
   g.moveTo(x, y - top); g.lineTo(x + waist, y - waist); g.lineTo(x + side, y); g.lineTo(x + waist, y + waist);
   g.lineTo(x, y + bottom); g.lineTo(x - waist, y + waist); g.lineTo(x - side, y); g.lineTo(x - waist, y - waist);
   g.closePath(); g.fill();
 }
-function drawStar(g) {
-  const { cx, cy, S } = layout();
-  const y = cy - S * 0.05;
-  star4(g, cx, y, S * 0.36, S * 0.2, S * 0.48, S * 0.045);
-  g.save(); g.translate(cx, y); g.rotate(Math.PI / 4); star4(g, 0, 0, S * 0.13, S * 0.13, S * 0.13, S * 0.03); g.restore();
-  g.lineWidth = S * 0.012; g.strokeStyle = '#fff';
-  g.beginPath(); g.arc(cx, y, S * 0.085, 0, Math.PI * 2); g.stroke();
-  // hills of Bethlehem and a few little houses
-  const hy = cy + S * 0.5;
-  g.beginPath(); g.moveTo(cx - S * 0.9, hy + S * 0.04);
-  g.quadraticCurveTo(cx - S * 0.45, hy - S * 0.1, cx, hy); g.quadraticCurveTo(cx + S * 0.45, hy + S * 0.08, cx + S * 0.9, hy - S * 0.02); g.stroke();
-  [[-0.38, 0.07], [-0.3, 0.09], [0.24, 0.08], [0.33, 0.06]].forEach(([dx, h]) => {
-    const x = cx + dx * S, base = hy - S * 0.02 + Math.abs(dx) * S * 0.03, w = S * 0.06;
-    g.strokeRect(x - w / 2, base - h * S, w, h * S);
-    g.beginPath(); g.moveTo(x - w * 0.6, base - h * S); g.lineTo(x, base - h * S - w * 0.5); g.lineTo(x + w * 0.6, base - h * S); g.stroke();
-  });
+function drawMerry(g) {
+  const { cx, cy } = layout(); const fs = Math.min(W * 0.17, H * 0.2);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${SERIF}`;
+  g.fillText('圣诞快乐', cx, cy);
+  star4(g, cx - fs * 2.35, cy - fs * .35, fs * .2, fs * .13, fs * .2, fs * .03);
+  star4(g, cx + fs * 2.35, cy - fs * .35, fs * .2, fs * .13, fs * .2, fs * .03);
 }
-function drawManger(g) {
+function drawTown(g) {
   const { cx, cy, S } = layout();
-  const top = cy + S * 0.08, bot = cy + S * 0.28;
-  g.lineWidth = S * 0.02; g.strokeStyle = '#fff'; g.lineCap = 'round';
-  // trough
-  g.beginPath(); g.moveTo(cx - S * 0.38, top); g.lineTo(cx - S * 0.28, bot); g.lineTo(cx + S * 0.28, bot); g.lineTo(cx + S * 0.38, top); g.closePath(); g.stroke();
-  g.beginPath(); g.moveTo(cx - S * 0.33, top + (bot - top) * 0.5); g.lineTo(cx + S * 0.33, top + (bot - top) * 0.5); g.stroke();
-  // crossed legs
-  [[-1], [1]].forEach(([s]) => {
-    g.beginPath(); g.moveTo(cx + s * S * 0.34, top + S * 0.02); g.lineTo(cx + s * S * 0.16, cy + S * 0.5); g.stroke();
-    g.beginPath(); g.moveTo(cx + s * S * 0.18, top + S * 0.02); g.lineTo(cx + s * S * 0.38, cy + S * 0.5); g.stroke();
-  });
-  // hay sticking out
-  g.lineWidth = S * 0.01;
-  for (let i = 0; i < 13; i++) {
-    const x = cx - S * 0.36 + i * S * 0.06, a = (i % 2 ? 1 : -1) * (0.3 + 0.2 * (i % 3));
-    g.beginPath(); g.moveTo(x, top + S * 0.01); g.lineTo(x + Math.sin(a) * S * 0.06, top - Math.cos(a) * S * 0.05); g.stroke();
+  const k = Math.min(1, W * .92 / (1.9 * S)), s = S * k, gy = cy + S * .42;
+  g.lineWidth = S * .012;
+  g.beginPath(); g.moveTo(cx - s * 1.0, gy + S * .03); g.quadraticCurveTo(cx, gy - S * .05, cx + s * 1.0, gy + S * .02); g.stroke();
+  const HOUSES = [[-.84, .14, .2, 'flat'], [-.68, .15, .3, 'flat'], [-.52, .13, .25, 'dome'], [-.36, .17, .38, 'flat'], [-.19, .09, .52, 'tower'],
+    [-.04, .19, .3, 'dome'], [.15, .14, .36, 'flat'], [.31, .16, .26, 'flat'], [.47, .1, .46, 'tower'], [.62, .17, .3, 'flat'], [.8, .14, .21, 'dome']];
+  for (const [dx, w, h, roof] of HOUSES) {
+    const x = cx + dx * s, ww = w * s, hh = h * S, top = gy - hh;
+    g.fillRect(x - ww / 2, top, ww, hh);
+    if (roof === 'dome') { g.beginPath(); g.arc(x, top, ww * .38, Math.PI, 0); g.fill(); }
+    if (roof === 'tower') { g.beginPath(); g.arc(x, top, ww * .42, Math.PI, 0); g.fill(); g.fillRect(x - S * .004, top - ww * .42 - S * .05, S * .008, S * .05); }
+    if (roof === 'flat') g.fillRect(x - ww / 2 - S * .008, top, ww + S * .016, S * .014);
+    for (let r = 0; r < Math.floor(hh / (S * .09)); r++) for (let c = 0; c < Math.max(1, Math.floor(ww / (S * .07))); c++) {
+      const cols = Math.max(1, Math.floor(ww / (S * .07)));
+      g.clearRect(x - ww / 2 + (c + .5) * ww / cols - S * .012, top + S * .05 + r * S * .09, S * .024, S * .034);
+    }
   }
-  // the baby, wrapped
-  g.beginPath(); g.ellipse(cx + S * 0.04, top - S * 0.06, S * 0.2, S * 0.07, 0, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.arc(cx - S * 0.19, top - S * 0.08, S * 0.06, 0, Math.PI * 2); g.fill();
-  g.lineWidth = S * 0.01;
-  g.beginPath(); g.arc(cx - S * 0.19, top - S * 0.08, S * 0.105, 0, Math.PI * 2); g.stroke();
-  // the star above, and its beam
-  star4(g, cx, cy - S * 0.4, S * 0.09, S * 0.06, S * 0.12, S * 0.015);
-  g.setLineDash([S * 0.012, S * 0.03]); g.lineWidth = S * 0.008;
-  g.beginPath(); g.moveTo(cx, cy - S * 0.26); g.lineTo(cx - S * 0.1, top - S * 0.2); g.stroke(); g.setLineDash([]);
+  // a crescent moon
+  const mx = cx + s * .72, my = cy - S * .55;
+  g.beginPath(); g.arc(mx, my, S * .07, 0, Math.PI * 2); g.fill();
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(mx + S * .03, my - S * .015, S * .062, 0, Math.PI * 2); g.fill(); g.restore();
 }
-function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * 0.9 / 1.5); return { cx, cy: cy + T * 0.08, T, x0: cx - T * 0.74 }; }
+function sheep(g, x, y, s, flip) {
+  const f = flip ? -1 : 1;
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + (i - 2) * s * .24, y - s * .42 + (i % 2) * s * .1, s * .25, 0, Math.PI * 2); g.fill(); }
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + (i - 1) * s * .26, y - s * .62, s * .2, 0, Math.PI * 2); g.fill(); }
+  g.beginPath(); g.ellipse(x + f * s * .72, y - s * .55, s * .2, s * .14, f * .4, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(x + f * s * .62, y - s * .7, s * .1, s * .05, f * -.5, 0, Math.PI * 2); g.fill();
+  g.lineWidth = s * .09; g.lineCap = 'round';
+  [-.38, -.16, .16, .38].forEach(dx => { g.beginPath(); g.moveTo(x + dx * s, y - s * .25); g.lineTo(x + dx * s, y + s * .08); g.stroke(); });
+}
+const SHEEP_AT = [[-.8, .02, 0], [-.55, .06, 1], [-.3, .0, 0], [-.05, .05, 0], [.18, .02, 1], [-.67, -.16, 0]];
+function fieldGeo() { const { cx, cy, S } = layout(); const k = Math.min(1, W * .92 / (2 * S)); return { cx, cy, S, s: S * k, gy: cy + S * .4 }; }
+function drawFieldBase(g) {
+  const { cx, cy, S, s, gy } = fieldGeo();
+  g.lineWidth = S * .012; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(cx - s * 1.0, gy + S * .05); g.quadraticCurveTo(cx - s * .3, gy - S * .12, cx + s * .2, gy); g.quadraticCurveTo(cx + s * .6, gy + S * .08, cx + s * 1.0, gy - S * .02); g.stroke();
+  // shepherd with a crook
+  const x = cx + s * .55, base = gy + S * .02;
+  g.beginPath(); g.arc(x, base - S * .5, S * .045, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(x - S * .03, base - S * .45); g.lineTo(x + S * .03, base - S * .45); g.lineTo(x + S * .09, base); g.lineTo(x - S * .09, base); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x - S * .04, base - S * .5); g.quadraticCurveTo(x, base - S * .6, x + S * .05, base - S * .5); g.lineTo(x + S * .04, base - S * .42); g.fill();
+  g.lineWidth = S * .014;
+  g.beginPath(); g.moveTo(x + S * .13, base); g.lineTo(x + S * .13, base - S * .58); g.arc(x + S * .095, base - S * .58, S * .035, 0, Math.PI, true); g.stroke();
+  g.beginPath(); g.moveTo(x + S * .03, base - S * .36); g.lineTo(x + S * .13, base - S * .33); g.stroke();
+  for (const [dx, dy] of [[-.7, -.62], [-.35, -.75], [0, -.7], [.3, -.8], [.75, -.62], [-.9, -.45]]) { g.beginPath(); g.arc(cx + dx * s, cy + dy * S, S * .008, 0, Math.PI * 2); g.fill(); }
+}
+function drawSheep(i) { return g => { const { cx, S, s, gy } = fieldGeo(); const [dx, dy, fl] = SHEEP_AT[i]; sheep(g, cx + dx * s, gy + dy * S, S * .17, fl); }; }
+function drawStarScene(g) {
+  const { cx, cy, S } = layout();
+  const y = cy - S * .12;
+  star4(g, cx, y, S * .36, S * .2, S * .48, S * .045);
+  g.save(); g.translate(cx, y); g.rotate(Math.PI / 4); star4(g, 0, 0, S * .13, S * .13, S * .13, S * .03); g.restore();
+  g.lineWidth = S * .012; g.beginPath(); g.arc(cx, y, S * .085, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = S * .006; g.setLineDash([S * .01, S * .035]);
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + .26; g.beginPath(); g.moveTo(cx + Math.cos(a) * S * .3, y + Math.sin(a) * S * .3); g.lineTo(cx + Math.cos(a) * S * .62, y + Math.sin(a) * S * .62); g.stroke(); }
+  g.setLineDash([]);
+  const hy = cy + S * .5; g.lineWidth = S * .012;
+  g.beginPath(); g.moveTo(cx - S * .9, hy + S * .04); g.quadraticCurveTo(cx - S * .45, hy - S * .1, cx, hy); g.quadraticCurveTo(cx + S * .45, hy + S * .08, cx + S * .9, hy - S * .02); g.stroke();
+}
+function stableGeo() { const { cx, cy, S } = layout(); return { cx, cy, S, gy: cy + S * .48 }; }
+function drawStable(g) {
+  const { cx, cy, S, gy } = stableGeo();
+  g.lineWidth = S * .02; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(cx - S * .66, cy - S * .04); g.lineTo(cx, cy - S * .4); g.lineTo(cx + S * .66, cy - S * .04); g.stroke();
+  g.beginPath(); g.moveTo(cx - S * .54, cy - S * .1); g.lineTo(cx - S * .54, gy); g.moveTo(cx + S * .54, cy - S * .1); g.lineTo(cx + S * .54, gy); g.stroke();
+  g.lineWidth = S * .012; g.beginPath(); g.moveTo(cx - S * .85, gy); g.lineTo(cx + S * .85, gy); g.stroke();
+  // little manger
+  const mt = cy + S * .28, mb = cy + S * .38;
+  g.lineWidth = S * .016;
+  g.beginPath(); g.moveTo(cx - S * .17, mt); g.lineTo(cx - S * .12, mb); g.lineTo(cx + S * .12, mb); g.lineTo(cx + S * .17, mt); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(cx - S * .15, mt); g.lineTo(cx - S * .06, gy); g.moveTo(cx + S * .15, mt); g.lineTo(cx + S * .06, gy); g.stroke();
+  // ox, lying down on the left
+  g.beginPath(); g.ellipse(cx - S * .37, gy - S * .075, S * .15, S * .07, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(cx - S * .22, gy - S * .17, S * .065, S * .045, .35, 0, Math.PI * 2); g.fill();
+  g.lineWidth = S * .014;
+  g.beginPath(); g.moveTo(cx - S * .25, gy - S * .2); g.quadraticCurveTo(cx - S * .3, gy - S * .28, cx - S * .24, gy - S * .29); g.stroke();
+  g.beginPath(); g.moveTo(cx - S * .2, gy - S * .21); g.quadraticCurveTo(cx - S * .17, gy - S * .29, cx - S * .12, gy - S * .27); g.stroke();
+  g.beginPath(); g.ellipse(cx - S * .29, gy - S * .19, S * .03, S * .014, -.4, 0, Math.PI * 2); g.fill();
+  // donkey on the right
+  g.beginPath(); g.ellipse(cx + S * .38, gy - S * .085, S * .15, S * .07, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(cx + S * .28, gy - S * .12); g.lineTo(cx + S * .25, gy - S * .25); g.lineTo(cx + S * .2, gy - S * .23); g.lineTo(cx + S * .22, gy - S * .1); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(cx + S * .19, gy - S * .27, S * .065, S * .033, -.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(cx + S * .23, gy - S * .36, S * .012, S * .055, .25, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(cx + S * .26, gy - S * .355, S * .012, S * .05, .5, 0, Math.PI * 2); g.fill();
+  // straw
+  g.lineWidth = S * .006;
+  for (let i = 0; i < 14; i++) { const x = cx - S * .5 + i * S * .075; g.beginPath(); g.moveTo(x, gy); g.lineTo(x + S * .02, gy - S * .025); g.stroke(); }
+}
+function drawBaby(g) {
+  const { cx, cy, S } = stableGeo();
+  g.beginPath(); g.ellipse(cx + S * .02, cy + S * .265, S * .11, S * .04, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx - S * .1, cy + S * .245, S * .035, 0, Math.PI * 2); g.fill();
+  g.lineWidth = S * .008; g.beginPath(); g.arc(cx - S * .1, cy + S * .245, S * .062, 0, Math.PI * 2); g.stroke();
+  star4(g, cx, cy - S * .56, S * .08, S * .055, S * .1, S * .014);
+  g.setLineDash([S * .01, S * .028]); g.lineWidth = S * .007;
+  g.beginPath(); g.moveTo(cx, cy - S * .44); g.lineTo(cx - S * .02, cy + S * .17); g.stroke(); g.setLineDash([]);
+}
+function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * .9 / 1.5); return { cx, cy: cy + T * .08, T, x0: cx - T * .74 }; }
 function drawTrain(g) {
   const { cy, T, x0 } = trainBox();
-  g.fillStyle = '#fff'; g.strokeStyle = '#fff';
-  // locomotive: boiler, chimney, cab, cow-catcher
-  g.beginPath(); g.roundRect(x0, cy - T * 0.05, T * 0.5, T * 0.22, T * 0.06); g.fill();
-  g.fillRect(x0 + T * 0.08, cy - T * 0.17, T * 0.07, T * 0.13);
-  g.fillRect(x0 + T * 0.06, cy - T * 0.2, T * 0.11, T * 0.04);
-  g.fillRect(x0 + T * 0.26, cy - T * 0.1, T * 0.06, T * 0.06);
-  g.fillRect(x0 + T * 0.46, cy - T * 0.2, T * 0.24, T * 0.37);
-  g.fillRect(x0 + T * 0.43, cy - T * 0.24, T * 0.3, T * 0.04);
-  g.clearRect(x0 + T * 0.51, cy - T * 0.15, T * 0.14, T * 0.1);
-  g.beginPath(); g.moveTo(x0 + T * 0.02, cy + T * 0.17); g.lineTo(x0 - T * 0.07, cy + T * 0.28); g.lineTo(x0 + T * 0.06, cy + T * 0.28); g.closePath(); g.fill();
-  // carriage with lit windows (cut out) and a door
-  const cx0 = x0 + T * 0.78;
-  g.fillRect(cx0, cy - T * 0.14, T * 0.66, T * 0.31);
-  g.beginPath(); g.moveTo(cx0 - T * 0.02, cy - T * 0.14); g.quadraticCurveTo(cx0 + T * 0.33, cy - T * 0.26, cx0 + T * 0.68, cy - T * 0.14); g.closePath(); g.fill();
-  for (let i = 0; i < 3; i++) g.clearRect(cx0 + T * (0.05 + i * 0.13), cy - T * 0.08, T * 0.09, T * 0.1);
-  g.clearRect(cx0 + T * 0.47, cy - T * 0.09, T * 0.12, T * 0.24);
-  g.fillRect(x0 + T * 0.7, cy + T * 0.08, T * 0.08, T * 0.03);
-  // wheels
-  g.lineWidth = T * 0.022;
-  [x0 + T * 0.1, x0 + T * 0.27, x0 + T * 0.55, cx0 + T * 0.12, cx0 + T * 0.54].forEach((x, i) => {
-    const r = i === 2 ? T * 0.09 : T * 0.07;
-    g.beginPath(); g.arc(x, cy + T * 0.27 - r + T * 0.07, r, 0, Math.PI * 2); g.stroke();
-  });
-  g.beginPath(); g.moveTo(x0 + T * 0.1, cy + T * 0.27); g.lineTo(x0 + T * 0.55, cy + T * 0.25); g.stroke();
-  // steam
-  g.lineWidth = T * 0.012;
-  [[0.13, -0.3, 0.05], [0.22, -0.4, 0.07], [0.36, -0.47, 0.09]].forEach(([dx, dy, r]) => {
-    g.beginPath(); g.arc(x0 + T * dx, cy + T * dy, T * r, 0, Math.PI * 2); g.stroke();
-  });
+  g.beginPath(); g.roundRect(x0, cy - T * .05, T * .5, T * .22, T * .06); g.fill();
+  g.fillRect(x0 + T * .08, cy - T * .17, T * .07, T * .13); g.fillRect(x0 + T * .06, cy - T * .2, T * .11, T * .04);
+  g.fillRect(x0 + T * .26, cy - T * .1, T * .06, T * .06);
+  g.fillRect(x0 + T * .46, cy - T * .2, T * .24, T * .37); g.fillRect(x0 + T * .43, cy - T * .24, T * .3, T * .04);
+  g.clearRect(x0 + T * .51, cy - T * .15, T * .14, T * .1);
+  g.beginPath(); g.moveTo(x0 + T * .02, cy + T * .17); g.lineTo(x0 - T * .07, cy + T * .28); g.lineTo(x0 + T * .06, cy + T * .28); g.closePath(); g.fill();
+  const c0 = x0 + T * .78;
+  g.fillRect(c0, cy - T * .14, T * .66, T * .31);
+  g.beginPath(); g.moveTo(c0 - T * .02, cy - T * .14); g.quadraticCurveTo(c0 + T * .33, cy - T * .26, c0 + T * .68, cy - T * .14); g.closePath(); g.fill();
+  for (let i = 0; i < 3; i++) g.clearRect(c0 + T * (.05 + i * .13), cy - T * .08, T * .09, T * .1);
+  g.clearRect(c0 + T * .47, cy - T * .09, T * .12, T * .24);
+  g.fillRect(x0 + T * .7, cy + T * .08, T * .08, T * .03);
+  g.lineWidth = T * .022;
+  [x0 + T * .1, x0 + T * .27, x0 + T * .55, c0 + T * .12, c0 + T * .54].forEach((x, i) => { const r = i === 2 ? T * .09 : T * .07; g.beginPath(); g.arc(x, cy + T * .34 - r, r, 0, Math.PI * 2); g.stroke(); });
+  g.beginPath(); g.moveTo(x0 + T * .1, cy + T * .27); g.lineTo(x0 + T * .55, cy + T * .25); g.stroke();
+}
+function drawSteam(g) {
+  const { cy, T, x0 } = trainBox(); g.lineWidth = T * .012;
+  [[.12, -.29, .045], [.18, -.38, .06], [.28, -.46, .075], [.42, -.52, .085], [.58, -.55, .07]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(x0 + T * dx, cy + T * dy, T * r, 0, Math.PI * 2); g.stroke(); });
 }
 function drawPlatform(g) {
-  const { cy, T, x0 } = trainBox();
-  const y = cy + T * 0.36;
-  g.fillStyle = '#fff'; g.strokeStyle = '#fff';
-  g.fillRect(W * 0.04, y, W * 0.92, T * 0.018);
-  g.lineWidth = T * 0.008; g.setLineDash([T * 0.03, T * 0.03]);
-  g.beginPath(); g.moveTo(W * 0.04, y + T * 0.06); g.lineTo(W * 0.96, y + T * 0.06); g.stroke(); g.setLineDash([]);
-  // a station lamp on the left
-  const lx = Math.max(W * 0.06, x0 - T * 0.2);
-  g.fillRect(lx, y - T * 0.5, T * 0.012, T * 0.5);
-  g.beginPath(); g.arc(lx + T * 0.006, y - T * 0.53, T * 0.035, 0, Math.PI * 2); g.fill();
+  const { cy, T, x0 } = trainBox(); const y = cy + T * .36;
+  g.fillRect(W * .04, y, W * .92, T * .018);
+  g.lineWidth = T * .008; g.setLineDash([T * .03, T * .03]); g.beginPath(); g.moveTo(W * .04, y + T * .06); g.lineTo(W * .96, y + T * .06); g.stroke(); g.setLineDash([]);
+  const lx = Math.max(W * .06, x0 - T * .2);
+  g.fillRect(lx, y - T * .5, T * .012, T * .5); g.beginPath(); g.arc(lx + T * .006, y - T * .53, T * .035, 0, Math.PI * 2); g.fill();
 }
 function drawTitle(g) {
-  const { cx, cy } = layout();
-  const fs = Math.min(W * 0.2, H * 0.22);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 ${fs}px ${SERIF}`;
-  g.fillText('天国列车', cx, cy);
-  star4(g, cx, cy - fs * 0.9, fs * 0.16, fs * 0.1, fs * 0.2, fs * 0.025);
-  g.fillRect(cx - fs * 1.3, cy + fs * 0.66, fs * 2.6, Math.max(2, fs * 0.02));
+  const { cx, cy } = layout(); const fs = Math.min(W * .2, H * .22);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${SERIF}`;
+  g.fillText('天国列车', cx, cy - fs * .1);
+  star4(g, cx, cy - fs * 1.0, fs * .16, fs * .1, fs * .2, fs * .025);
+  g.fillRect(cx - fs * 1.3, cy + fs * .56, fs * 2.6, Math.max(2, fs * .02));
 }
 
 function sample(drawFn) {
   const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
   const g = oc.getContext('2d'); g.fillStyle = '#fff'; g.strokeStyle = '#fff';
   drawFn(g);
-  const d = g.getImageData(0, 0, W, H).data;
-  const step = Math.max(2, Math.round(Math.min(W, H) / 380));
-  const pts = [];
+  const d = g.getImageData(0, 0, W, H).data, step = Math.max(2, Math.round(Math.min(W, H) / 380)), pts = [];
   for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
-    if (d[(y * W + x) * 4 + 3] > 128) {
-      // how solid is the neighbourhood? thin lines stay bright, big filled areas are dimmed so they don't burn out
-      let n = 0, m = 0; const rr = step * 4;
-      for (let oy = -rr; oy <= rr; oy += step) for (let ox = -rr; ox <= rr; ox += step) {
-        const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; m++; if (d[(yy * W + xx) * 4 + 3] > 128) n++; }
-      const fill = n / m;
-      if (fill > .6 && rand() < (fill - .6) * 1.1) continue;
-      pts.push([x + (rand() - .5) * step, y + (rand() - .5) * step, 1.25 - .6 * fill]);
-    }
+    if (d[(y * W + x) * 4 + 3] <= 128) continue;
+    let n = 0, m = 0; const rr = step * 4;
+    for (let oy = -rr; oy <= rr; oy += step) for (let ox = -rr; ox <= rr; ox += step) {
+      const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; m++; if (d[(yy * W + xx) * 4 + 3] > 128) n++; }
+    const fill = n / m;
+    if (fill > .6 && rand() < (fill - .6) * 1.1) continue;
+    pts.push([x + (rand() - .5) * step, y + (rand() - .5) * step, 1.25 - .6 * fill]);
   }
   return pts;
 }
-function buildTargets() {
-  const sets = [];
-  for (const sc of SCENES) {
-    let groups;
-    if (sc.name === 'star') groups = [[sample(drawStar), 0]];
-    else if (sc.name === 'manger') groups = [[sample(drawManger), 0]];
-    else if (sc.name === 'train') groups = [[sample(drawTrain), 1], [sample(drawPlatform), 0]];
-    else groups = [[sample(drawTitle), 0]];
-    const want = Math.round(N * 0.86);
-    const total = groups.reduce((a, [p]) => a + p.length, 0);
-    let list = [];
-    for (const [p, grp] of groups) {
-      const k = Math.min(p.length, Math.round(want * p.length / total));
-      for (let i = 0; i < k; i++) { const j = i + Math.floor(rand() * (p.length - i)); [p[i], p[j]] = [p[j], p[i]]; list.push([p[i][0], p[i][1], grp, p[i][2]]); }
-    }
-    sets.push(list);
+function buildSet(groups) {
+  const want = Math.round(N * .86), sampled = groups.map(([fn, grp]) => [sample(fn), grp]);
+  const total = sampled.reduce((a, [p]) => a + p.length, 0), list = [];
+  for (const [p, grp] of sampled) {
+    const k = Math.min(p.length, Math.round(want * p.length / Math.max(total, 1)));
+    for (let i = 0; i < k; i++) { const j = i + Math.floor(rand() * (p.length - i)); [p[i], p[j]] = [p[j], p[i]]; list.push([p[i][0], p[i][1], grp, p[i][2]]); }
   }
-  return sets;
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+function buildSets() {
+  sets = {
+    merry: buildSet([[drawMerry, 0]]),
+    town: buildSet([[drawTown, 0]]),
+    field: buildSet([[drawFieldBase, 0], ...SHEEP_AT.map((_, i) => [drawSheep(i), 10 + i])]),
+    star: buildSet([[drawStarScene, 0]]),
+    nativity: buildSet([[drawStable, 0], [drawBaby, 2]]),
+    train: buildSet([[drawPlatform, 0], [drawTrain, 1], [drawSteam, 3]]),
+    title: buildSet([[drawTitle, 0]]),
+  };
 }
 
-// ---------- particles ----------
+// ================= particles =================
 const COLORS = [[255, 206, 122], [255, 206, 122], [255, 214, 140], [255, 242, 218], [205, 222, 255]];
 function makeSprite(c) {
   const s = 64, o = document.createElement('canvas'); o.width = o.height = s;
@@ -203,46 +232,46 @@ function makeBg() {
   const g = o.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, o.height);
   gr.addColorStop(0, '#040918'); gr.addColorStop(.55, '#0a1736'); gr.addColorStop(1, '#16264f');
   g.fillStyle = gr; g.fillRect(0, 0, o.width, o.height);
-  const v = g.createRadialGradient(o.width / 2, o.height * .45, 0, o.width / 2, o.height * .45, Math.max(o.width, o.height) * .7);
+  const v = g.createRadialGradient(o.width / 2, o.height * .5, 0, o.width / 2, o.height * .5, Math.max(o.width, o.height) * .7);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,8,.55)'); g.fillStyle = v; g.fillRect(0, 0, o.width, o.height);
   return o;
 }
 function resize() {
-  DPR = RECORD ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  W = RECORD ? 1920 : window.innerWidth; H = RECORD ? 1080 : window.innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR;
-  if (RECORD) { cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
-  U = Math.min(W, H) / 900;
-  const want = W * H < 600000 ? 2600 : 4200;
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; U = Math.min(W, H) / 900;
+  const want = W * H < 600000 ? 2600 : 4400;
   if (want !== N) {
     N = want; parts = [];
-    for (let i = 0; i < N; i++) {
-      const ci = Math.floor(rand() * COLORS.length);
-      parts.push({ x: rand() * W, y: rand() * H, vx: 0, vy: 0, tx: 0, ty: 0, grp: 0, amb: true,
-        hx: rand(), hy: rand(), dens: 1, c: ci, r: (0.9 + rand() * 1.5), ph: rand() * 6.283, sp: 0.6 + rand() * 1.6, delay: 0 });
-    }
-  } else for (const p of parts) { p.x = Math.min(p.x, W); p.y = Math.min(p.y, H); }
+    for (let i = 0; i < N; i++) parts.push({ x: rand() * W, y: rand() * H, vx: 0, vy: 0, tx: 0, ty: 0, grp: 0, amb: true, rank: 1, dens: 1,
+      hx: rand(), hy: rand(), c: Math.floor(rand() * COLORS.length), r: .9 + rand() * 1.5, ph: rand() * 6.283, sp: .6 + rand() * 1.6, delay: 0 });
+  }
   sky = []; for (let i = 0; i < 140; i++) sky.push([rand() * W, rand() * H * .9, rand() * 1.1 + .3, rand() * 6.28]);
-  bg = makeBg();
-  targets = buildTargets();
-  if (scene >= 0) assign(scene, false);
+  bg = makeBg(); buildSets();
+  if (scene) assign(scene, false);
 }
-function assign(si, kick) {
-  const list = targets[si];
-  const order = parts.map((_, i) => i);
+function assign(name, kick) {
+  scene = name; sceneT = 0;
+  const list = sets[name], order = parts.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const { cx, cy } = layout();
   order.forEach((pi, k) => {
     const p = parts[pi];
     if (k < list.length) { p.tx = list[k][0]; p.ty = list[k][1]; p.grp = list[k][2]; p.dens = list[k][3]; p.amb = false; p.rank = k / list.length; }
-    else { p.amb = true; p.grp = 0; }
+    else { p.amb = true; p.grp = -1; p.rank = 1; }
     if (kick) {
-      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) + 1;
-      const f = (60 + rand() * 160) * U;
-      p.vx += dx / d * f + (rand() - .5) * 80 * U; p.vy += dy / d * f + (rand() - .5) * 80 * U;
-      p.delay = rand() * 0.9;
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) + 1, f = (60 + rand() * 160) * U;
+      p.vx += dx / d * f + (rand() - .5) * 80 * U; p.vy += dy / d * f + (rand() - .5) * 80 * U; p.delay = rand() * .9;
     }
   });
+}
+function burst(fall) {
+  const { cx, cy } = layout();
+  for (const p of parts) {
+    const a = rand() * Math.PI * 2, v = (350 + rand() * 1100) * U;
+    p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 200 * U;
+    if (fall) { p.x = cx + (rand() - .5) * 60 * U; p.y = cy + (rand() - .5) * 60 * U; }
+    p.delay = .7 + rand() * 1.1;
+  }
 }
 
 // ---------- sound (Web Audio; the same code renders the video's soundtrack) ----------
@@ -344,8 +373,11 @@ const Sound = (() => {
       if (ac.currentTime > melodyEnd) melodyEnd = melody(ac, out, ac.currentTime + .7);
     },
     ensure() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = graph(ac); } if (ac.state === 'suspended') ac.resume(); },
-    phrase(nb) { if (!ac) return; const beat = 60 / 72; let t = ac.currentTime + .1; JLM.slice(0, nb).forEach(bar => bar.forEach(([n, b]) => { musicbox(ac, out, t, up(n, 1), .9); t += b * beat; })); },
+    phrase(nb) { if (!ac) return; const beat = 60 / 72; let t = ac.currentTime + .1; JLM.slice(0, nb).forEach((bar, i) => { bar.forEach(([n, b]) => { musicbox(ac, out, t, up(n, 1), .9); t += b * beat; }); const h = CH[i].split(''); h.forEach((c, k) => pad(ac, out, ac.currentTime + .1 + i * 4 * beat + k * 4 * beat / h.length, CHN[c], 4 * beat / h.length, .8)); }); },
     chime() { if (!ac) return; const t = ac.currentTime + .05; musicbox(ac, out, t, 'E6', 1.4); musicbox(ac, out, t + .55, 'C6', 1.4); },
+    sparkle() { if (!ac) return; const t = ac.currentTime + .05; ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => musicbox(ac, out, t + i * .11, n, .6)); },
+    warm(notes, d) { if (!ac) return; pad(ac, out, ac.currentTime + .05, notes, Math.max(1, d), 1.2); },
+    choir() { if (!ac) return; const t = ac.currentTime + .05; pad(ac, out, t, ['C3', 'G3', 'E4', 'G4', 'C5'], 3.5, 1.7); bell(ac, out, t, 'C5', .5); bell(ac, out, t + .02, 'G5', .3); },
     scene(si) { if (ac && out) sceneSfx(ac, out, si, ac.currentTime + .05); },
     // the whole 60-second soundtrack rendered offline for the video
     async offline(times) {
@@ -361,50 +393,60 @@ const Sound = (() => {
   };
 })();
 
-// ---------- the audience drives it: four stages, each listened for through the microphone ----------
+
+// ================= the story, stage by stage =================
+// kind: energy 越响越快 · sustain 持续发声 · burst 一声一声数 · quiet 安静 · beat 节拍 · shout 齐喊一次
 const STAGES = [
-  { shape: 0, prompt: '大家一起拍手，把星星点亮！', sub: '掌声越响，星星越亮', meter: '掌声', mark: .18, done: ['两千年前，救主降生'], small: '', hold: 6 },
-  { shape: 1, prompt: '嘘——请大家安静下来', sub: '等全场都安静……', meter: '声音', mark: .16, done: ['今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11', hold: 10 },
-  { shape: 2, prompt: '一起拍手、跺脚：哐当、哐当！', sub: '节奏越快，列车来得越快', meter: '节奏', mark: .28, done: ['列车来了，你上车吗？'], small: '', hold: 6 },
-  { shape: 3, prompt: '大家一起大声喊：“上车！”', sub: '', meter: '喊声', mark: .62, done: ['主日学圣诞哑剧 · 现在开演'], small: '', hold: 1e9 },
+  { key: 'merry', scene: 'merry', story: null, prompt: '先来热身！大家一起大声说：', sound: '圣诞快乐！', kind: 'energy', mark: .3, rate: 1.1,
+    done: ['今天，请你用声音和我们一起讲一个故事'], hold: 5, sfx: 'bells' },
+  { key: 'town', scene: 'town', story: ['两千年前的一个夜晚……'], warm: ['A2', 'E3', 'C4', 'E4'], prompt: '一起吹起夜风：', sound: '呼——', kind: 'sustain', mark: .2, need: 5,
+    done: ['伯利恒城静静地睡着了'], hold: 4, sfx: 'sparkle' },
+  { key: 'field', scene: 'field', story: ['城外的野地里，牧羊人正在看守羊群'], warm: ['F2', 'C3', 'A3', 'C4'], prompt: '小羊醒了！大家学小羊叫：', sound: '咩——咩——', kind: 'burst', mark: .22, count: 6,
+    done: ['夜间，牧羊人按着更次看守羊群'], small: '路加福音 2:8', hold: 5, sfx: 'sparkle' },
+  { key: 'star', scene: 'star', story: ['忽然，天上发出了大光！'], warm: ['G2', 'D3', 'B3', 'D4'], prompt: '一起拍手，让光照亮夜空！', sound: '啪！啪！啪！', kind: 'energy', mark: .18, rate: .24,
+    done: ['天使说：今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11', hold: 6, sfx: 'choir' },
+  { key: 'halle', scene: 'star', story: null, prompt: '跟着天使一起赞美，大声喊：', sound: '哈利路亚！', kind: 'shout', mark: .6,
+    done: ['牧羊人急忙赶往伯利恒'], hold: 4, sfx: 'halle' },
+  { key: 'ox', scene: 'nativity', story: ['他们找到了一个小小的马棚'], warm: ['C3', 'G3', 'E4'], prompt: '马棚里有牛和驴，学牛叫：', sound: '哞——', kind: 'sustain', mark: .2, need: 4.5,
+    done: ['马槽空着，好像在等一位客人'], hold: 3.5, sfx: 'warm' },
+  { key: 'quiet', scene: 'nativity', story: null, prompt: '嘘——小婴孩要睡了，请大家安静……', sound: '嘘——', kind: 'quiet', mark: .16, need: 6,
+    done: ['马利亚生了头胎的儿子，用布包起来，放在马槽里'], small: '路加福音 2:7', hold: 9, sfx: 'lullaby' },
+  { key: 'beat', scene: 'train', story: ['耶稣降生，是神亲自来邀请我们回家', '今天，这份邀请就像一列开往天国的列车'], warm: ['F2', 'C3', 'A3', 'F4'], prompt: '列车出发了！一起拍手跺脚：', sound: '哐当！哐当！', kind: 'beat', mark: .28, count: 20,
+    done: ['列车越来越近了……'], hold: 2, sfx: '' },
+  { key: 'whistle', scene: 'train', story: null, prompt: '列车要进站了，学汽笛：', sound: '呜——！', kind: 'sustain', mark: .22, need: 3.5,
+    done: ['列车来了，你上车吗？'], hold: 6, sfx: 'chime' },
+  { key: 'shout', scene: 'train', story: ['车门开了，列车长在招手'], prompt: '三、二、一，大家一起喊：', sound: '上车！', kind: 'shout', mark: .62,
+    done: [], hold: 1e9, sfx: 'title' },
 ];
-let mode = 'start';            // start → calib → play
-let st = -1, stT = 0, prog = 0, shown = 0, doneAt = -1, pausedUntil = 0, fired = false;
-let floorDb = -60, sens = 0, lvl = 0, lvlSlow = 0, lastBeat = -9, holdLoud = 0, beatFlash = 0, lastDb = -99;
+const OUTRO = [[2.5, 7, '主日学圣诞哑剧'], [7.5, 12.5, '站台上的每一个人，都要做出自己的选择'], [13, 17.5, '请安静观看——']];
+const STORY_LINE = 4.5;
+
+let mode = 'start';             // start → calib → play
+let st = -1, phase = '', phT = 0, prog = 0, shown = 0, count = 0, fired = false, burstDone = false;
+let floorDb = -60, sens = 0, lvl = 0, lvlSlow = 0, lastDb = -99, lastBeat = -9, holdLoud = 0, beatFlash = 0;
+let sounding = false, soundFrom = 0, lastCount = -9;
 let micAc = null, an = null, abuf = null, micOk = false, calib = [], calibFrom = 0;
 let msg = '', msgUntil = 0, help = false;
-
 function say(t, s = 3) { msg = t; msgUntil = clock + s; }
 
 function startShow() {
   if (mode !== 'start') return;
-  mode = 'calib'; calib = []; calibFrom = clock;
-  Sound.ensure();
+  mode = 'calib'; calib = []; calibFrom = clock; Sound.ensure();
   try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
-  const A = window.AudioContext || window.webkitAudioContext;
-  micAc = new A(); micAc.resume && micAc.resume();
+  const A = window.AudioContext || window.webkitAudioContext; micAc = new A(); micAc.resume && micAc.resume();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return micFail();
   navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-    .then(s => {
-      const src = micAc.createMediaStreamSource(s);
-      an = micAc.createAnalyser(); an.fftSize = 1024; abuf = new Float32Array(an.fftSize);
-      src.connect(an); micOk = true; calibFrom = clock;
-    })
+    .then(s => { const src = micAc.createMediaStreamSource(s); an = micAc.createAnalyser(); an.fftSize = 1024; abuf = new Float32Array(an.fftSize); src.connect(an); micOk = true; calibFrom = clock; })
     .catch(micFail);
 }
-function micFail() {
-  micOk = false; mode = 'play'; beginStage(0);
-  say('没有拿到麦克风，可以按空格键一步步推进', 10);
-}
+function micFail() { micOk = false; mode = 'play'; beginStage(0); say('没有拿到麦克风，可以按空格键一步步推进', 10); }
 
 function readLevel(dt) {
   let raw = 0;
   if (an) {
-    an.getFloatTimeDomainData(abuf);
-    let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
+    an.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
     lastDb = 20 * Math.log10(Math.sqrt(s / abuf.length) + 1e-9);
-    if (mode === 'calib') calib.push(lastDb);
-    else if (lastDb < floorDb) floorDb += (lastDb - floorDb) * .02;  // the room got quieter: follow it down slowly
+    if (mode === 'calib') calib.push(lastDb); else if (lastDb < floorDb) floorDb += (lastDb - floorDb) * .02;
     raw = (lastDb - floorDb - 4 + sens * 3) / 24;
   }
   if (typeof window.__fake === 'number') raw = window.__fake;
@@ -414,183 +456,220 @@ function readLevel(dt) {
 }
 
 function beginStage(i) {
-  st = i; stT = 0; prog = 0; shown = 0; doneAt = -1; holdLoud = 0; fired = false;
-  pausedUntil = clock + (i === 0 ? .8 : 3);   // give people time to read the new prompt
-  const sh = i === 3 ? 2 : STAGES[i].shape;            // while they shout, the train stays on screen
-  if (scene !== sh) { scene = sh; sceneT = 0; assign(sh, true); }
-  if (i === 3) shown = 1;
+  st = i; prog = 0; shown = 0; count = 0; holdLoud = 0; fired = false; burstDone = false; sounding = false;
+  const s = STAGES[i];
+  if (scene !== s.scene) assign(s.scene, true);
+  if (s.story) { phase = 'story'; phT = 0; if (s.warm) Sound.warm(s.warm, s.story.length * STORY_LINE - 1.2); }
+  else { phase = 'listen'; phT = 0; }
 }
 function complete() {
-  if (doneAt >= 0) return;
-  prog = 1; doneAt = stT; pausedUntil = clock + 4;
-  if (st === 0) Sound.scene(0);
-  if (st === 1) { Sound.scene(1); setTimeout(() => Sound.phrase(4), 900); }
-  if (st === 2) Sound.chime();
-  if (st === 3) fireworks();
+  if (phase !== 'listen') return;
+  const s = STAGES[st]; prog = 1; phase = 'done'; phT = 0;
+  if (s.kind === 'burst') count = s.count;
+  ({ bells: () => Sound.scene(0), sparkle: () => Sound.sparkle(), choir: () => Sound.choir(), warm: () => Sound.warm(['C3', 'G3', 'C4', 'E4'], 3),
+     halle: () => { Sound.choir(); Sound.scene(0); }, lullaby: () => setTimeout(() => Sound.phrase(4), 700), chime: () => Sound.chime(),
+     title: () => Sound.scene(3) }[s.sfx] || (() => {}))();
+  if (s.key === 'halle') { burstDone = true; burst(false); }
+  if (s.key === 'shout') { fired = true; assign('title', false); burst(true); }
 }
-function fireworks() {
-  fired = true; scene = 3; sceneT = 0; assign(3, true);
-  const { cx, cy } = layout();
-  for (const p of parts) {
-    const a = rand() * Math.PI * 2, v = (350 + rand() * 1100) * U;
-    p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 200 * U;
-    p.x = cx + (rand() - .5) * 60 * U; p.y = cy + (rand() - .5) * 60 * U;
-    p.delay = .7 + rand() * 1.1;
-  }
-  Sound.scene(3);
+function next() {
+  if (mode === 'start') return startShow();
+  if (mode === 'calib') { floorDb = -60; mode = 'play'; beginStage(0); return; }
+  if (phase === 'story') { phase = 'listen'; phT = 0; }
+  else if (phase === 'listen') complete();
+  else if (phase === 'done' && st < STAGES.length - 1) beginStage(st + 1);
 }
 
 function listen(dt) {
   const n = readLevel(dt);
   if (mode === 'calib' && micOk && clock - calibFrom > 2.5) {
-    const s = calib.slice().sort((a, b) => a - b); floorDb = s[Math.floor(s.length * .5)] || -60;
-    mode = 'play'; beginStage(0);
+    const s = calib.slice().sort((a, b) => a - b); floorDb = s[Math.floor(s.length * .5)] || -60; mode = 'play'; beginStage(0);
   }
+  lvlSlow += (n - lvlSlow) * Math.min(1, dt * 4); beatFlash = Math.max(0, beatFlash - dt * 3);
   if (mode !== 'play' || st < 0) return n;
-  stT += dt;
-  if (doneAt < 0 && clock > pausedUntil) {
-    if (st === 0) prog += n > STAGES[0].mark ? (n - .1) * dt * .22 : -dt * .015;
-    if (st === 1) prog += n < STAGES[1].mark ? dt / 6 : (n > .3 ? -dt * .6 * n : 0);
-    if (st === 2) {
-      if (n - lvlSlow > .16 && n > STAGES[2].mark && clock - lastBeat > .18) { prog += 1 / 20; lastBeat = clock; beatFlash = 1; }
-      if (n > .45) prog += dt * .012;
+  phT += dt;
+  const s = STAGES[st];
+  if (phase === 'story' && phT > s.story.length * STORY_LINE) { phase = 'listen'; phT = 0; }
+  if (phase === 'listen' && phT > 2.2) {          // a moment to read the prompt before we listen
+    if (s.kind === 'energy') prog += n > s.mark ? (n - s.mark + .08) * dt * s.rate : -dt * .015;
+    if (s.kind === 'sustain' && n > s.mark) prog += dt / s.need * (.6 + n);
+    if (s.kind === 'quiet') prog += n < s.mark ? dt / s.need : (n > .3 ? -dt * .6 * n : 0);
+    if (s.kind === 'beat') {
+      if (n - lvlSlow > .16 && n > s.mark && clock - lastBeat > .18) { count++; lastBeat = clock; beatFlash = 1; }
+      prog = count / s.count;
     }
-    if (st === 3) { holdLoud = n > STAGES[3].mark ? holdLoud + dt : Math.max(0, holdLoud - dt * .5); prog = holdLoud / .4; }
+    if (s.kind === 'burst') {                       // each bleat (or each second of a long one) brings one sheep
+      const on = n > s.mark;
+      if (on && !sounding) { sounding = true; soundFrom = clock; }
+      if (on && clock - lastCount > .9 && clock - soundFrom > .25) { count++; lastCount = clock; beatFlash = 1; }
+      if (!on && sounding) { if (clock - soundFrom > .15 && clock - lastCount > .35) { count++; lastCount = clock; beatFlash = 1; } sounding = false; }
+      count = Math.min(count, s.count); prog = count / s.count;
+    }
+    if (s.kind === 'shout') { holdLoud = n > s.mark ? holdLoud + dt : Math.max(0, holdLoud - dt * .5); prog = holdLoud / .4; }
     prog = Math.max(0, Math.min(1, prog));
     if (prog >= 1) complete();
   }
-  if (st !== 3) shown += (prog - shown) * Math.min(1, dt * (st === 2 ? 2 : 3));
-  if (doneAt >= 0 && st < 3 && stT - doneAt > STAGES[st].hold) beginStage(st + 1);
-  lvlSlow += (n - lvlSlow) * Math.min(1, dt * 4);
-  beatFlash = Math.max(0, beatFlash - dt * 3);
+  if (phase === 'done' && st < STAGES.length - 1 && phT > s.hold) beginStage(st + 1);
+  shown += (prog - shown) * Math.min(1, dt * (s.kind === 'beat' ? 2 : 3));
   return n;
 }
 
-// ---------- simulation ----------
+function attached(p) {
+  if (p.amb) return false;
+  const s = STAGES[st]; if (!s) return false;
+  switch (s.key) {
+    case 'merry': case 'town': case 'star': return p.rank <= shown + 1e-6;
+    case 'halle': return !burstDone;
+    case 'field': return p.grp === 0 ? p.rank <= Math.min(1, (phase === 'story' ? phT : 9) / 3) : (p.grp - 10) < count;
+    case 'ox': return p.grp === 0 && p.rank <= shown + 1e-6;
+    case 'quiet': return p.grp === 0 || p.rank <= shown + 1e-6;
+    case 'beat': return p.grp !== 3;
+    case 'whistle': return p.grp !== 3 || p.rank <= shown + 1e-6;
+    case 'shout': return true;
+  }
+  return false;
+}
+
+// ================= simulation =================
 function step(dt) {
   clock += dt; sceneT += dt;
   const n = listen(dt);
-  const att = st < 0 ? 0 : (st === 3 ? 1 : shown);
-  const off = scene === 2 && st === 2 ? W * 1.05 * Math.pow(1 - shown, 1.3) : 0;
+  if (pointer.on && !pointer.touch && clock - pointer.t > .6) pointer.on = false;
+  if (clock - pointer.t > 2 && cv.style.cursor !== 'none') cv.style.cursor = 'none';
+  const s = STAGES[st] || {};
+  const listening = phase === 'listen';
+  const tb = trainBox(), off = s.key === 'beat' ? (W - tb.x0 + tb.T * .12) * Math.pow(1 - shown, 1.15) : 0;  // first beat: the engine's nose peeks in
+  const snow = s.key === 'town' || s.key === 'field' || s.key === 'merry' && phase === 'done';
+  const wind = s.key === 'town' && listening ? n : 0;
+  const shiver = s.key === 'quiet' && listening && n > .3 ? n * 1400 * U : 0;
   const R = 150 * U, F = 5200 * U, breathe = Math.sin(clock * .8) * 2 * U;
-  if (pointer.on && clock - (pointer.t || 0) > .6 && !pointer.touch) pointer.on = false;
-  if (clock - (pointer.t || 0) > 2 && cv.style.cursor !== 'none') cv.style.cursor = 'none';
-  const shiver = st === 1 && doneAt < 0 && n > .3 ? n * 1400 * U : 0;
   for (const p of parts) {
-    let tx, ty, K = 16, D = 4.2;
-    const on = !p.amb && scene >= 0 && p.rank <= att + 1e-6;
-    if (!on) {
-      tx = p.hx * W + Math.sin(clock * .21 * p.sp + p.ph) * 40 * U;
-      ty = p.hy * H + Math.cos(clock * .17 * p.sp + p.ph * 1.3) * 30 * U;
-      K = .8; D = 1.4;
-    } else {
+    const on = st >= 0 && attached(p);
+    let K = 16, D = 4.2, tx, ty;
+    if (on) {
       tx = p.tx + (p.grp === 1 ? off : 0) + Math.sin(clock * 1.3 + p.ph) * 1.2 * U;
-      ty = p.ty + breathe * (p.ty / H - .45) + Math.cos(clock * 1.1 + p.ph) * 1.2 * U;
+      ty = p.ty + breathe * (p.ty / H - .5) + Math.cos(clock * 1.1 + p.ph) * 1.2 * U;
       if (sceneT < p.delay) { K = fired ? .05 : 1.5; D = fired ? .6 : 1.2; }
       if (shiver) { p.vx += (rand() - .5) * shiver * dt * 10; p.vy += (rand() - .5) * shiver * dt * 10; }
+      p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
+      if (fired && sceneT < p.delay) p.vy += 260 * U * dt;
+    } else if (snow) {                                 // drifting star-dust, pushed by the audience's wind
+      p.vy += (38 * U * p.sp - p.vy) * dt * 1.2;
+      p.vx += (Math.sin(clock * .5 + p.ph) * 14 * U + wind * 900 * U - p.vx) * dt * 1.4;
+      D = 0;
+      if (p.y > H + 12) { p.y = -12; p.x = rand() * W; }
+      if (p.x > W + 12) { p.x = -12; } if (p.x < -12) p.x = W + 12;
+    } else {
+      tx = p.hx * W + Math.sin(clock * .21 * p.sp + p.ph) * 40 * U; ty = p.hy * H + Math.cos(clock * .17 * p.sp + p.ph * 1.3) * 30 * U;
+      K = .8; D = 1.4; p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
     }
-    p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
-    if (fired && sceneT < p.delay) p.vy += 260 * U * dt;  // fireworks fall a little before they gather
     if (pointer.on) {
       const dx = p.x - pointer.x, dy = p.y - pointer.y, d2 = dx * dx + dy * dy;
       if (d2 < R * R) { const d = Math.sqrt(d2) + .01, f = 1 - d / R, a = f * f * F * dt; p.vx += dx / d * a; p.vy += dy / d * a; }
     }
     const damp = Math.exp(-D * dt); p.vx *= damp; p.vy *= damp;
     p.x += p.vx * dt; p.y += p.vy * dt;
+    p.on = on;
   }
 }
 
-// ---------- drawing ----------
+// ================= drawing =================
 function fadeIn(t, a, b) { return Math.max(0, Math.min(1, (t - a) / (b - a))); }
 function text(str, x, y, size, weight, color, alpha, glow) {
   if (alpha <= 0 || !str) return;
-  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = alpha;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, alpha);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
-  if (glow) { ctx.shadowColor = 'rgba(255,195,100,.6)'; ctx.shadowBlur = size * .5; }
+  if (glow) { ctx.shadowColor = 'rgba(255,195,100,.65)'; ctx.shadowBlur = size * .5; }
   ctx.font = `${weight} ${size}px ${SERIF}`; ctx.fillText(str, x, y, W * .94); ctx.restore();
 }
-function meter(label, v, mark, a, quiet) {
+function meter(label, v, mark, a, quiet, right) {
   if (a <= 0) return;
-  const w = Math.min(W * .4, 560), h = Math.max(8, 12 * U), x = (W - w) / 2, y = H * .93;
+  const w = Math.min(W * .4, 560), h = Math.max(8, 12 * U), x = (W - w) / 2, y = H * .955;
   ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(255,240,215,.14)'; ctx.beginPath(); ctx.roundRect(x, y - h / 2, w, h, h / 2); ctx.fill();
   const g = ctx.createLinearGradient(x, 0, x + w, 0);
   if (quiet) { g.addColorStop(0, '#9fd3ff'); g.addColorStop(1, '#ff8a6a'); } else { g.addColorStop(0, '#ffcf7a'); g.addColorStop(1, '#fff3d6'); }
   ctx.fillStyle = g; ctx.shadowColor = 'rgba(255,200,110,.8)'; ctx.shadowBlur = 14 * U * (beatFlash + .3);
   ctx.beginPath(); ctx.roundRect(x, y - h / 2, Math.max(h, w * v), h, h / 2); ctx.fill();
-  ctx.shadowBlur = 0; ctx.fillStyle = '#fff4dc'; ctx.globalAlpha = a * .8;
-  ctx.fillRect(x + w * mark - 1, y - h * 1.1, 2, h * 2.2);
-  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = `400 ${Math.max(13, 20 * U)}px ${SERIF}`;
-  ctx.fillText(label, x - 14 * U, y);
-  ctx.textAlign = 'left'; ctx.fillText(quiet ? '越安静越好' : '', x + w + 14 * U, y);
+  ctx.shadowBlur = 0; ctx.fillStyle = '#fff4dc'; ctx.globalAlpha = a * .8; ctx.fillRect(x + w * mark - 1, y - h * 1.1, 2, h * 2.2);
+  ctx.font = `400 ${Math.max(13, 20 * U)}px ${SERIF}`; ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right'; ctx.fillText(label, x - 14 * U, y);
+  ctx.textAlign = 'left'; ctx.fillText(right || '', x + w + 14 * U, y);
   ctx.restore();
 }
 function render() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.drawImage(bg, 0, 0, W, H);
   ctx.fillStyle = '#fff';
   for (const [x, y, r, ph] of sky) { ctx.globalAlpha = .25 + .25 * Math.sin(clock * 1.3 + ph); ctx.fillRect(x, y, r, r); }
-  const { cx, cy, S } = layout();
-  const live = st === 0 && doneAt < 0 ? lvl : 0;
-  let glow = 0;
-  if (scene >= 0 && st >= 0) glow = (st === 3 ? 1 : shown) * (scene === 0 ? .55 + live * .6 : scene === 3 ? .4 : .22);
+  const s = STAGES[st] || {}, { cx, cy, S } = layout();
+  const live = phase === 'listen' && (s.kind === 'energy' || s.kind === 'sustain' || s.kind === 'shout') ? lvl : 0;
+  // warm glow behind the picture
+  let glow = 0, gy = cy;
+  if (st >= 0) {
+    const full = s.key === 'shout' ? 1 : (s.key === 'field' || s.key === 'beat' || s.key === 'halle' ? .8 : shown);
+    glow = full * ({ star: .6, halle: .7, quiet: .45, merry: .35, shout: .35 }[s.key] || .2) * (1 + live * .8);
+    gy = s.scene === 'star' ? cy - S * .12 : s.scene === 'nativity' ? cy + S * .25 : cy;
+    if (s.key === 'halle' && burstDone) glow *= Math.max(0, 1 - phT / 2);
+  }
   if (glow > 0) {
-    const gy = scene === 0 ? cy - S * .05 : scene === 1 ? cy + S * .02 : cy;
-    const gr = ctx.createRadialGradient(cx, gy, 0, cx, gy, S * .9);
-    gr.addColorStop(0, `rgba(255,196,110,${.32 * glow})`); gr.addColorStop(.4, `rgba(255,170,90,${.1 * glow})`); gr.addColorStop(1, 'rgba(255,160,80,0)');
+    const gr = ctx.createRadialGradient(cx, gy, 0, cx, gy, S * .95);
+    gr.addColorStop(0, `rgba(255,196,110,${Math.min(.5, .32 * glow)})`); gr.addColorStop(.4, `rgba(255,170,90,${.1 * glow})`); gr.addColorStop(1, 'rgba(255,160,80,0)');
     ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
   }
   ctx.globalCompositeOperation = 'lighter';
-  const att = st < 0 ? 0 : (st === 3 ? 1 : shown);
   for (const p of parts) {
-    const on = !p.amb && scene >= 0 && p.rank <= att + 1e-6;
-    const tw = .7 + .3 * Math.sin(clock * p.sp * 2 + p.ph);
-    const sp = Math.min(1, Math.hypot(p.vx, p.vy) / (400 * U));
-    const a = (on ? .74 * p.dens * (scene === 0 && st === 0 ? .7 + .7 * live : 1) : .38) * tw;
-    const r = p.r * U * (on ? 3.0 : 2.6) * (1 + sp * .6);
+    const tw = .7 + .3 * Math.sin(clock * p.sp * 2 + p.ph), sp = Math.min(1, Math.hypot(p.vx, p.vy) / (400 * U));
+    const a = (p.on ? .74 * p.dens * (1 + live * .5) : .38) * tw, r = p.r * U * (p.on ? 3.0 : 2.6) * (1 + sp * .6);
     ctx.globalAlpha = Math.min(1, a); ctx.drawImage(sprites[p.c], p.x - r, p.y - r, r * 2, r * 2);
   }
-  const big = Math.max(20, Math.min(W * .05, H * .062)), mid = Math.max(15, big * .55);
+  const big = Math.max(20, Math.min(W * .045, H * .056)), mid = Math.max(15, big * .6);
   if (mode === 'start' || mode === 'calib') {
-    text('天国列车', W / 2, H * .4, big * 1.6, 900, '#ffe2a8', .95, true);
-    text('圣诞互动 · 请台下一起参与', W / 2, H * .4 + big * 1.3, mid, 400, '#fff4dc', .75);
+    text('天国列车', W / 2, H * .4, big * 1.8, 900, '#ffe2a8', .95, true);
+    text('圣诞互动 · 请用你的声音一起讲这个故事', W / 2, H * .4 + big * 1.4, mid, 400, '#fff4dc', .75);
     if (mode === 'start') text('点击屏幕开始（会请求使用麦克风）', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .55 + .35 * Math.sin(clock * 2.4));
-    else text('正在听现场的声音，请稍等……', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .8);
-    text('空格 下一步 · ← 上一步 · ↑↓ 灵敏度 · C 重新校准 · R 从头 · H 帮助 · F 全屏', W / 2, H - Math.max(24, H * .04), Math.max(12, mid * .6), 400, '#fff4dc', .4);
+    else text('请全场安静 3 秒，正在听现场的声音……', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .85);
+    text('空格 下一步 · ← 重做这一步 · ↑↓ 灵敏度 · C 重新校准 · R 从头 · H 帮助 · F 全屏', W / 2, H - Math.max(24, H * .04), Math.max(12, mid * .6), 400, '#fff4dc', .4);
   } else if (st >= 0) {
-    const s = STAGES[st];
-    const pa = doneAt < 0 ? fadeIn(stT, .3, 1.1) : 1 - fadeIn(stT - doneAt, 0, .6);
-    text(s.prompt, W / 2, H * .085, big, 700, '#fff4dc', pa, true);
-    text(s.sub, W / 2, H * .085 + big * 1.15, mid, 400, '#fff4dc', pa * .7);
-    meter(s.meter, lvl, s.mark, pa, st === 1);
-    if (doneAt >= 0) {
-      const ca = fadeIn(stT - doneAt, st === 3 ? 2.8 : .8, st === 3 ? 4 : 1.8);
-      s.done.forEach((l, i) => text(l, W / 2, H * .83 + i * big * 1.3, big * .95, 600, '#fff4dc', ca, true));
-      text(s.small, W / 2, H * .83 + s.done.length * big * 1.1, mid * .8, 400, '#fff4dc', ca * .7);
+    if (phase === 'story') {
+      const i = Math.min(s.story.length - 1, Math.floor(phT / STORY_LINE)), lt = phT - i * STORY_LINE;
+      text(s.story[i], W / 2, H * .86, big * 1.05, 600, '#fff4dc', fadeIn(lt, .2, 1) * (1 - fadeIn(lt, STORY_LINE - .7, STORY_LINE - .1)), true);
+    }
+    if (phase === 'listen' || (phase === 'done' && phT < .7)) {
+      const pa = phase === 'listen' ? fadeIn(phT, .1, .8) : 1 - phT / .7;
+      text(s.prompt, W / 2, H * .075, big * .82, 600, '#fff4dc', pa, true);
+      const pulse = 1 + .14 * lvl + .08 * beatFlash;
+      text(s.sound, W / 2, H * .165, big * 1.45 * pulse, 900, '#ffd98f', pa, true);
+      const right = s.kind === 'burst' ? `小羊 ${count} / ${s.count}` : s.kind === 'beat' ? `哐当 × ${count}` : s.kind === 'quiet' ? '越安静越好' : '';
+      meter(s.kind === 'quiet' ? '声音' : '音量', lvl, s.mark, pa, s.kind === 'quiet', right);
+    }
+    if (phase === 'done' && s.key !== 'shout') {
+      const ca = fadeIn(phT, .6, 1.5) * (st < STAGES.length - 1 ? 1 - fadeIn(phT, s.hold - .7, s.hold - .1) : 1);
+      (s.done || []).forEach((l, i) => text(l, W / 2, H * .86 + i * big * 1.3, big, 600, '#fff4dc', ca, true));
+      if (s.small) text(s.small, W / 2, H * .86 + big * 1.05, mid * .8, 400, '#fff4dc', ca * .7);
+    }
+    if (phase === 'done' && s.key === 'shout') {
+      for (const [a, b, l] of OUTRO) text(l, W / 2, H * .83, big, 600, '#fff4dc', fadeIn(phT, a, a + 1) * (1 - fadeIn(phT, b - .8, b)), true);
+      const dark = fadeIn(phT, 17, 21);
+      if (dark > 0) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = dark; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     }
   }
-  if (clock < msgUntil) text(msg, W / 2, H * .965, Math.max(13, mid * .75), 400, '#ffe2a8', Math.min(1, (msgUntil - clock) * 2));
+  if (clock < msgUntil) text(msg, W / 2, H * .985 - mid, Math.max(13, mid * .75), 400, '#ffe2a8', Math.min(1, (msgUntil - clock) * 2));
   if (help) {
-    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .85; ctx.fillStyle = '#040918';
-    ctx.fillRect(16, 16, 330, 196); ctx.globalAlpha = 1; ctx.fillStyle = '#fff4dc'; ctx.font = `400 14px ${SERIF}`;
-    [`麦克风：${micOk ? '已连接' : '未连接'}`, `现场声音 ${lastDb.toFixed(1)} dB · 底噪 ${floorDb.toFixed(1)} dB`, `音量 ${(lvl * 100).toFixed(0)}% · 灵敏度 ${sens >= 0 ? '+' : ''}${sens}`,
-      `第 ${st + 1} 步 · 进度 ${(prog * 100).toFixed(0)}%`, '空格/→ 完成这一步或进入下一步', '← 上一步 · R 从头 · C 重新校准', '↑↓ 灵敏度 · F 全屏 · H 关闭帮助']
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .88; ctx.fillStyle = '#040918'; ctx.fillRect(16, 16, 360, 200);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff4dc'; ctx.font = `400 14px ${SERIF}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    [`麦克风：${micOk ? '已连接' : '未连接'}`, `现场 ${lastDb.toFixed(1)} dB · 底噪 ${floorDb.toFixed(1)} dB`, `音量 ${(lvl * 100).toFixed(0)}% · 灵敏度 ${sens >= 0 ? '+' : ''}${sens}`,
+      `第 ${st + 1}/${STAGES.length} 步（${phase}）· 进度 ${(prog * 100).toFixed(0)}%`, '空格/→ 下一步（声音不够时直接完成）', '← 重做这一步 · R 从头 · C 重新校准', '↑↓ 灵敏度 · F 全屏 · H 关闭']
       .forEach((l, i) => ctx.fillText(l, 30, 42 + i * 24));
     ctx.restore();
   }
 }
 
-// ---------- operator keys and touch ----------
-function next() {
-  if (mode === 'start') return startShow();
-  if (mode === 'calib') { floorDb = -60; mode = 'play'; beginStage(0); return; }
-  if (doneAt < 0) complete(); else if (st < 3) beginStage(st + 1);
-}
+// ================= operator keys and touch =================
 window.addEventListener('keydown', e => {
   const k = e.key;
   if (k === ' ' || k === 'ArrowRight' || k === 'Enter' || k === 'PageDown') { e.preventDefault(); next(); }
-  else if (k === 'ArrowLeft' || k === 'PageUp') { if (mode === 'play') beginStage(Math.max(0, st - (doneAt >= 0 || st === 0 ? 0 : 1))); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { if (mode === 'play') beginStage(Math.max(0, st)); }
   else if (k === 'ArrowUp') { sens = Math.min(6, sens + 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更容易触发）`); }
   else if (k === 'ArrowDown') { sens = Math.max(-6, sens - 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更难触发）`); }
   else if (k === 'r' || k === 'R') { if (mode === 'play') beginStage(0); }
@@ -599,26 +678,23 @@ window.addEventListener('keydown', e => {
   else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) {} }
 });
 function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-cv.addEventListener('pointerdown', e => { if (mode === 'start') return startShow(); const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = true; pointer.t = clock; pointer.touch = e.pointerType !== 'mouse'; });
-cv.addEventListener('pointermove', e => { const [x, y] = pos(e); pointer.x = x; pointer.y = y; pointer.on = e.pointerType === 'mouse' || e.buttons > 0; pointer.t = clock; cv.style.cursor = ''; });
+cv.addEventListener('pointerdown', e => { if (mode === 'start') return startShow(); const [x, y] = pos(e); Object.assign(pointer, { x, y, on: true, t: clock, touch: e.pointerType !== 'mouse' }); });
+cv.addEventListener('pointermove', e => { const [x, y] = pos(e); Object.assign(pointer, { x, y, t: clock }); pointer.on = e.pointerType === 'mouse' || e.buttons > 0; cv.style.cursor = ''; });
 cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { pointer.on = false; pointer.touch = false; } });
 cv.addEventListener('pointerleave', () => { pointer.on = false; });
 
-// ---------- run ----------
 function init() {
   sprites = COLORS.map(c => makeSprite(c.join(',')));
   resize();
   let last = performance.now();
   window.addEventListener('resize', () => resize());
-  (function loop(now) {
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
-    step(dt); render(); requestAnimationFrame(loop);
-  })(last);
-  window.__state = () => ({ mode, st, prog, shown, doneAt, lvl, scene, micOk });
+  (function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); render(); requestAnimationFrame(loop); })(last);
+  window.__state = () => ({ mode, st, key: (STAGES[st] || {}).key, phase, prog: +prog.toFixed(2), count, scene });
+  window.__next = next;
 }
-
 (document.fonts && document.fonts.load ? Promise.all([document.fonts.load(`900 100px ${SERIF}`), document.fonts.load(`600 40px ${SERIF}`)]).catch(() => {}) : Promise.resolve()).then(init);
 })();
+
 </script>
 </body>
 </html>
