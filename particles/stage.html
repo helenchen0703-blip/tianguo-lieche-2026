@@ -1,48 +1,293 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>天国列车 · 圣诞互动</title>
-<meta name="theme-color" content="#050b1f">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07132e">
+<title>天国列车 · 圣诞互动序幕</title>
 <style>
-  html,body{margin:0;height:100%;background:#050b1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  canvas{display:block;width:100vw;height:100vh;height:100dvh;cursor:pointer}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffdfa2;--ink:#06142a;--song:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif}
+body{margin:0;background:#030919;color:#fff7e6;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;user-select:none;overflow:hidden}
+main,canvas,#cover,#show{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+main{height:100dvh}
+canvas{touch-action:none}
+[hidden]{display:none!important}
+#cover,#show{pointer-events:none;text-align:center}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.55em;pointer-events:auto;transition:background-color .25s,transform .25s;white-space:nowrap}
+button:hover{transform:translateY(-2px);background-color:#99caff20}
+button:focus-visible{outline:3px solid #ffd785;outline-offset:4px}
+svg{width:1.22em;height:1.22em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+nav{position:absolute;left:3.4%;right:3.4%;top:max(3.8%,env(safe-area-inset-top));display:flex;align-items:center;gap:.4em;font-size:clamp(14px,2.2vmin,28px)}
+.brand{display:flex;align-items:center;color:var(--gold);font-weight:500;letter-spacing:.17em;gap:.7em;margin-right:auto}
+.brand svg{width:1.8em;height:1.8em;stroke-width:1.35}
+.brand span{border-left:1px solid #ffdfa273;padding-left:.85em;font:normal .97em Georgia;letter-spacing:.14em}
+.icon{width:2.45em;height:2.45em;border-radius:50%;color:#fff1d9}
+h1,h2,p{margin:0}
+.center{position:absolute;left:0;right:0;top:32%;transform:translateY(-50%)}
+h1,.big{font:900 min(16.2vmin,18vw)/1.25 var(--song);color:#ffdfa0;letter-spacing:.115em;text-indent:.115em}
+.gold{background:linear-gradient(#fffcec 10%,#ffedbd 44%,#ffcd78 78%,#fff3c9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 2px #632b1040) drop-shadow(0 0 15px #ffc66338)}
+.english{display:flex;align-items:center;justify-content:center;gap:1.3em;font:normal min(2.15vmin,3vw) Georgia,serif;letter-spacing:.44em;text-indent:.44em;color:#ffe0a1;margin-top:.38em}
+.english:before,.english:after{content:"";width:7em;height:1px;background:linear-gradient(90deg,transparent,#f8ce7c)}
+.english:after{transform:rotate(180deg)}
+.tag{position:absolute;width:100%;top:47.5%;font:600 min(3.65vmin,4.8vw)/1.4 var(--song);letter-spacing:.14em;text-shadow:0 2px 8px #02122e}
+.actions{position:absolute;bottom:max(3.6%,env(safe-area-inset-bottom));width:100%;font-size:clamp(16px,2.55vmin,34px)}
+.row{display:flex;align-items:center;justify-content:center;gap:1em}
+.pill{padding:0 1.55em;height:2.95em;border-radius:4em;font-weight:600;letter-spacing:.06em;border:1px solid #ffedc378;background:#102446cf}
+.primary{color:#311f14;background:linear-gradient(115deg,#ffedbd,#ffc971);border-color:#ffefc9;box-shadow:0 0 32px #ffc46826,inset 0 1px 0 #fff6}
+.primary:hover{filter:brightness(1.08)}
+.actions p{font-size:max(12px,.72em);letter-spacing:.08em;margin-top:1.1em;color:#bfcee5}
+#show{cursor:none}
+#cue{position:absolute;top:18%;width:100%;transform:translateY(-50%);text-shadow:0 2px 16px #020718}
+#label{color:#ffe1a4;letter-spacing:.24em;font-weight:500;font-size:min(2.6vmin,4.2vw);margin-bottom:1.8vmin}
+#mainText{font:800 min(7.3vmin,7.5vw)/1.38 var(--song);text-wrap:balance;white-space:pre-line}
+#response{position:absolute;bottom:6.5%;width:100%;text-shadow:0 2px 15px #020617}
+#action{font:800 min(7.7vmin,9.5vw)/1.4 var(--song);letter-spacing:.05em;color:#ffe3a4}
+#hint{font-size:min(3.3vmin,4.4vw);margin-top:.8vmin;letter-spacing:.07em}
+#counter{font-size:min(3.3vmin,4vw);letter-spacing:.05em;color:#ffdc97}
+#counter:not(:empty){margin-left:1em}
+#counter,#action{display:inline-block;vertical-align:middle}
+#show.outro #cue{top:32%}
+#show.outro #mainText{text-shadow:none;font-size:min(13vmin,17vw);letter-spacing:.1em;text-indent:.1em}
+#show.outro #action{font-size:min(5.5vmin,6vw)}
+#show.outro #response{bottom:7%}
+#toast,#stats{position:absolute;top:3%;left:50%;transform:translateX(-50%);padding:.5em 1em;border-radius:1em;background:#07142be8;text-align:center;font-size:clamp(12px,2vmin,24px);white-space:nowrap}
+#stats{top:auto;bottom:1%;font-variant-numeric:tabular-nums}
+#curtain{position:absolute;inset:0;background:#000;pointer-events:none;opacity:0}
+dialog{width:min(90vw,32em);max-height:90dvh;color:#fff4dd;border:1px solid #e9ce854a;box-shadow:0 40px 90px #0008;border-radius:22px;background:#0e2040;font-size:clamp(15px,2.1vmin,28px);line-height:1.65;padding:1.6em}
+dialog::backdrop{background:#000a;backdrop-filter:blur(7px)}
+dialog h2{font:700 1.6em var(--song);color:var(--gold)}
+dialog p{margin:1em 0}
+dialog b{color:var(--gold)}
+#close{float:right}
+@media(max-aspect-ratio:4/5){
+.center{top:31%}.tag{top:43%}.english{margin-top:1.2em}.row{gap:.7em}.pill{padding:0 1.2em;height:3.25em}.actions{bottom:7%}
+#mainText{font-size:7.2vw}#cue{top:22%}#label{margin-bottom:4vw;font-size:4vw}#response{bottom:7%}#hint{margin-top:3vw}#show.outro #response{bottom:8%}
+}
+@media(max-height:500px) and (orientation:landscape){.actions{font-size:3.3vmin;bottom:2%}.actions p{margin-top:.45em;font-size:2.6vmin}.pill{height:2.65em}nav{top:2%}}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="《天国列车》圣诞互动：台下观众用声音一起讲圣诞故事——圣诞快乐、夜风、小羊、拍手、哈利路亚、牛叫、安静、哐当、汽笛、上车——最后引入哑剧。"></canvas>
+<main>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="cover">
+<nav>
+<div class="brand"><svg viewBox="0 0 28 28"><path d="M14 1 16 11 25 14 16 16 14 27 12 16 3 14 12 11Z" fill="currentColor"/><path d="m6 6 3 3m10 0 3-3M6 22l3-3m10 0 3 3"/></svg>圣诞互动<span>2026</span></div>
+<button class="icon" id="sound" title="音效开关 (M)" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+<button class="icon" id="guide" title="操作说明 (H)" aria-label="操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.75 2.75 0 1 1 4.4 2.4Q12 12.4 12 14m0 3h.01"/></svg></button>
+<button class="icon" id="full" title="全屏 (F)" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</nav>
+<div class="center"><h1 class="gold">天国列车</h1><p class="english">HEAVEN EXPRESS</p></div>
+<p class="tag">用你的声音，唤醒圣诞夜的列车</p>
+<div class="actions">
+<div class="row">
+<button class="pill primary" id="live"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></svg>开始互动</button>
+<button class="pill" id="demo"><svg viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></svg>自动演示</button>
+</div>
+<p>1 分 44 秒　·　声音仅在本机处理</p>
+</div>
+</div>
+<div id="show" hidden aria-live="polite">
+<div id="cue"><p id="label"></p><h2 id="mainText"></h2></div>
+<div id="response"><p id="action"></p><p id="counter"></p><p id="hint"></p></div>
+</div>
+<div id="stats" hidden></div><div id="toast" hidden></div><div id="curtain"></div>
+<dialog id="help"><h2>演出前的准备</h2>
+<p>投屏电脑靠近观众，远离音箱。按 <b>F</b> 全屏。点「开始互动」允许使用麦克风，安静 3 秒测环境音，准备好再按空格开场。</p>
+<p>主持人带大家齐喊、学羊叫、安静、拍手、学汽笛。电脑只感应音量和节奏，不录音、不上传。自动演示无需麦克风。</p>
+<p><b>空格 / →</b>　助力当前一幕<br><b>↑ ↓</b>　调整灵敏度　 <b>C</b>　待机时重测环境音<br><b>H</b>　查看现场音量　 <b>M</b>　音效开关<br><b>R</b>　返回首页　 <b>F</b>　切换全屏</p>
+<p>演出自动推进，黑屏后切换到哑剧。手机可轻点助力，长按两秒返回首页。</p>
+<button id="close" class="pill primary">知道了</button></dialog>
+</main>
 <script>
-(() => {
 'use strict';
-// 《天国列车》圣诞互动 · 约 3 分钟。台下观众用声音一起讲圣诞故事，最后引入哑剧。
-// 电脑麦克风只听“多响、多久、什么节奏”，每一步要发什么声音写在大屏上，由主持人带着喊。
-const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
-const SERIF = '"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC",serif';
-let seed = 20261220;
-function rand() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const $=id=>document.getElementById(id);
+const cv=$('scene'),pi=Math.PI,tau=2*pi;
+let g=cv.getContext('2d');
+const clip=x=>Math.max(0,Math.min(1,x)), mix=(a,b,t)=>a+(b-a)*t;
+function rise(x,a,b){const t=clip((x-a)/(b-a));return t*t*(3-2*t)}
+function random(seed){return ()=>{seed=Math.imul(1664525,seed)+1013904223|0;return (seed>>>0)/4294967296}}
+let W,H,S,D,t=0,dt=0,sky,back,front,train,arc,particles=[],snow=[],stars=[],smoke=[],sparks=[],lastPuff=0;
+function box(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,tau);g.fill()}
+function line(x,y,u,v,c,w=1){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+function path(p,c,b,w=1){const a=new Path2D(p);if(c){g.fillStyle=c;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}}
+function gradient(y,h,...cols){let l=g.createLinearGradient(0,y,0,y+h);cols.forEach((c,i)=>l.addColorStop(i/(cols.length-1),c));return l}
+function halo(x,y,r,c){const b=g.createRadialGradient(x,y,0,x,y,r);b.addColorStop(0,c);b.addColorStop(1,'transparent');box(x-r,y-r,2*r,2*r,b)}
+function at(x,y,k,fn){g.save();g.translate(x,y);g.scale(k,k);fn();g.restore()}
+function alpha(a,fn){if(a<=0)return;g.save();g.globalAlpha*=clip(a);fn();g.restore()}
+function cache(w,h,d,fn){
+ const a=document.createElement('canvas');a.width=Math.ceil(w*d);a.height=Math.ceil(h*d);
+ const old=g;g=a.getContext('2d');g.scale(d,d);fn();g=old;return a
+}
 
-let W = 0, H = 0, DPR = 1, N = 0, U = 1;
-let parts = [], sets = {}, bg = null, sprites = [], sky = [];
-let scene = '', sceneT = 0, clock = 0;
-const pointer = { x: -1e4, y: -1e4, on: false, t: -9, touch: false };
+// Painted alpine panorama. Cache the mountains and forest independently of live light.
+function sparkle(x,y,r,col='#fff6cb'){
+ at(x,y,r,()=>path('M0 -1 Q.04 -.08 .73 0 Q.04 .07 0 1.23 Q-.04 .07 -.73 0 Q-.04 -.08 0 -1',col))
+}
+function beacon(x,y,r){
+ halo(x,y,3.6*r,'#ffaf4852');halo(x,y,r*1.35,'#ffd664a0');
+ at(x,y,r,()=>{
+ for(let i=0;i<8;i++){g.rotate(pi/4);line(0,.2,0,i%2?1.2:.72,'#ffe9a9ad',.012)}
+ g.rotate(pi/4);sparkle(0,0,.48,'#ffd370');g.rotate(-pi/4);
+ sparkle(0,0,1.03,'#ffd579');sparkle(0,0,.78,'#fffee9');
+ });dot(x,y,r*.09,'white')
+}
+function tree(x,y,h,col,rand,lights=false){
+ at(x,y,h/100,()=>{
+ box(-1.4,-80,2.8,80,col);
+ for(let j=0;j<9;j++){
+ const k=5+j*2.2,z=-99+j*9;
+ for(let side of [1,-1]){
+ g.save();g.scale(side,1);
+ const d=z+19+rand()*6;
+ path('M0 '+z+' Q'+k*.5+' '+(d-7)+' '+k+' '+d+' l-6 -1 2 4 -'+(k-4)+' -3 Z',col);
+ if(lights&&j>0){
+ const xx=k*(.25+.65*rand()),yy=d-3-rand()*4;
+ halo(xx,yy,4,'#ff9c4266');dot(xx,yy,.42+rand()*.34,'#ffdc91');
+ }
+ g.restore()
+ }
+ }
+ })
+}
+function mountains(){
+ const rand=random(427);
+ box(0,0,W,H,gradient(0,730,'#030e28','#0b2751','#205282','#89a7c5'));
+ halo(W*.56,563,W*.52,'#5a8cbb55');halo(W*.26,620,290,'#eeb88d66');
+ // Wispy gold and ice-blue stardust curls.
+ for(let i=0;i<13500;i++){
+ const u=rand(),x=u*W,y=425+160*Math.sin(u*6.1-1.8)+(rand()+rand()+rand()-1.5)*135;
+ dot(x,y,rand()*1.15,rand()<.46?'#d8f6ff20':'#f2efff0f')
+ }
+ for(let k=0;k<3;k++){
+ const bottom=660+k*25,cols=['#365782','#203e68','#112f53'];
+ let x=-150;
+ while(x<W){
+ const size=(110+rand()*220)*Math.min(1,W/950),a=x+size*.48,
+ y=bottom-60-rand()*90-(Math.abs(a/W-.5)**2)*550+k*30;
+ let l='M'+x+' '+bottom;
+ for(let i=1;i<=20;i++){const u=i/20;l+=' L'+mix(x,a,u)+' '+(mix(bottom,y,u)+rand()*13)}
+ l+=' L'+a+' '+y;
+ for(let i=1;i<=20;i++){const u=i/20;l+=' L'+mix(a,x+size,u)+' '+(mix(y,bottom,u)+rand()*14)}
+ path(l+' V850 H'+x+'Z',cols[k]);
+ at(a,y,Math.min(.94,size/330),()=>{
+ path('M0 0l-24 35 -9 4 -26 40 33 -30 -4 16 29 -37 13 33 -3 -27 37 49 -19 -43 -8 -5Z',['#9cbad7','#6181aa','#34577d'][k])
+ });
+ x+=size*.72
+ }
+ }
+ for(let i=0;i<3;i++){
+ const base=x=>605+i*32+Math.sin(x*.009+i*3)*23-68*Math.pow(2*x/W-1,2);
+ for(let x=-10;x<W+12;x+=2+rand()*6){
+ const y=base(x),col=['#173861','#0e294c','#091e3c'][i];
+ box(x-5,y-6,14,H-y+8,col);tree(x,y,12+rand()*(26+i*12),col,rand)
+ }
+ if(i===0) for(let n=0;n<W/25;n++){
+ const x=rand()*W,y=base(x)+rand()*26-10;
+ at(x,y,.36+rand()*.59,()=>{
+ box(-17,-19,34,24,'#0a1c3b');path('M-22 -18L-4 -33 14 -33 23 -18Z','#7291b2');
+ path('M-22 -18L-6 -33 8 -18Z','#193152');
+ for(let u=-12;u<=12;u+=9){box(u,-14,4,7,'#ffda87');halo(u+2,-10,17,'#ffa83f88')}
+ })
+ }
+ }
+ // softly mottled midnight sky
+ const pixels=g.getImageData(0,0,g.canvas.width,g.canvas.height);
+ for(let j=0;j<pixels.data.length;j+=4){const v=(rand()-.5)*8;for(let z=0;z<3;z++)pixels.data[j+z]+=v}
+ g.putImageData(pixels,0,0)
+}
+function bridge(){
+ const rand=random(11);
+ for(let x=W/2-125*Math.ceil(W/250);x<W+125;x+=125){
+ at(x,695,1,()=>{
+ path('M-66 120V0H66V120H51V74A51 51 0 0 0 -51 74V120Z','#06152e');
+ path('M-54 118V74A54 54 0 0 1 54 74V118',null,'#254466',3);
+ for(let j=-62;j<=62;j+=9)box(j,-13,1,17,'#06152e')
+ })
+ }
+ box(0,682,W,2,'#0a1932');box(0,693,W,3,'#d0bb98');box(0,697,W,4,'#152e4e');
+ for(let i=0;i<2;i++){
+ for(let side of [-1,1]){
+ const x=side<0?0:W;
+ for(let j=0;j<21;j++){
+ const dx=rand()*.16*W;
+ tree(x-side*dx,782+rand()*80,(130+rand()*360)*(1-dx/W*4.7)*Math.min(1,W/780),i?'#030e24':'#091b38',rand,i&&j%4===0)
+ }
+ }
+ }
+ box(0,704,W,198,gradient(704,148,'#030e2400','#030e24e8','#030c20'))
+}
+function trail(){
+ let rand=random(13);
+ for(let side of [1,-1]){
+ g.save();if(side<0){g.translate(W,0);g.scale(-1,1)}
+ function track(x){return 125+350*Math.pow(1-x/.5,W<900?6:2.85)+(side<0?10:-32)*Math.sin(x*pi*2)}
+ for(let j=0;j<4;j++){
+ g.beginPath();
+ for(let n=0;n<=200;n++){
+ const u=n/400;g.lineTo(W*u,track(u)+j*50*(.5-u)*Math.sin(11*u+side))
+ }
+ g.strokeStyle=j?'#ffd58833':'#ffe3a69a';g.lineWidth=j?.6:1.4;g.stroke()
+ }
+ for(let j=0;j<2200;j++){
+ const u=rand()*.5,x=W*u,y=track(u)+(rand()+rand()+rand()-1.5)*(8+(.5-u)*210);
+ dot(x,y,.25+rand()**4*1.6,rand()<.5?'#fff8ddab':'#ffc36399');
+ if(j%45===0){halo(x,y,13,'#ffad4288');sparkle(x,y,2+rand()*5)}
+ }
+ g.restore()
+ }
+}
+function locomotive(){
+ // Left-facing brass and crimson steam engine, tender and two passenger cars.
+ const brass='#f6bc62',dark='#060f21',wine='#831e27',red=gradient(-82,58,'#f45a3d','#ad2930','#491321');
+ function wheel(x,r){
+ const y=-r;
+ dot(x,y,r,dark);dot(x,y,r-2,brass);dot(x,y,r-3.5,wine);dot(x,y,r-5,dark);
+ for(let i=0;i<12;i++)line(x,y,x+(r-4)*Math.cos(i*pi/6),y+(r-4)*Math.sin(i*pi/6),'#ad5140',1.8);
+ dot(x,y,r*.23,brass);dot(x,y,r*.11,dark)
+ }
+ function windowPane(x,y,w,h){
+ box(x-2,y-2,w+4,h+4,'#431b20');box(x,y,w,h,gradient(y,h,'#fc8a2f','#ffdf88','#fff1c8'));
+ box(x+w/2,y,1.4,h,'#763126');box(x,y+h*.32,w,1,'#7e391e');halo(x+w/2,y+h/2,w*1.6,'#ffb34145')
+ }
+ function trim(x,y,w){box(x,y,w,2,brass);box(x,y+3,w,1,'#b56339')}
+ box(10,-27,880,7,dark);
+ for(let j=0;j<2;j++){
+ const x=335+j*272;
+ box(x,-84,258,58,red);box(x+10,-26,235,11,dark);
+ trim(x,-83,258);trim(x,-32,258);trim(x,-48,258);
+ for(let k=0;k<9;k++){windowPane(x+9+k*27,-76,20,24);box(x+5+k*27,-80,1.5,47,brass)}
+ at(x,-84,1,()=>{path('M-6 0Q-4 -10 18 -10H240Q260 -10 264 0Z',dark);box(22,-15,212,6,'#22324a');trim(21,-16,214)});
+ for(const z of [26,53,206,232])wheel(x+z,12)
+ }
+ box(225,-64,99,40,red);trim(223,-66,103);trim(224,-32,101);
+ for(let x=239;x<315;x+=8)dot(x,-66,6+4*Math.cos(x),dark);
+ for(const x of [243,267,303])wheel(x,12);
+ path('M0 0L22 -28H40L30 0Z',wine,brass,1.3);
+ for(let i=0;i<4;i++)line(6+i*6,-1,24+i*3,-24,brass,1);
+ box(20,-34,198,11,dark);trim(14,-34,205);
+ box(27,-81,126,45,red);trim(23,-82,130);
+ for(let i=0;i<5;i++){box(31+i*26,-81,4,45,'#642327');box(31+i*26,-81,1.5,45,brass)}
+ box(21,-78,9,42,dark);box(23,-80,2,45,brass);
+ path('M40 -80L37 -104 29 -115V-123H64V-115L56 -104 53 -80Z',dark,brass,1.2);trim(29,-121,35);trim(37,-105,19);
+ for(const x of [88,121]){dot(x,-88,10,dark);box(x-10,-88,20,8,dark);trim(x-11,-89,22)}
+ box(150,-103,62,71,red);trim(148,-105,67);trim(150,-63,62);
+ windowPane(157,-97,20,29);windowPane(183,-97,20,29);
+ path('M140 -105L148 -115H215L223 -105Z',dark,brass,1.5);
+ for(const x of [158,194])wheel(x,16);
+ for(const x of [65,110])wheel(x,22);
+ wheel(33,13);line(56,-16,126,-16,'#ffdea2',3);line(115,-16,145,-28,'#d49a6b',3);
+ dot(18,-65,9,dark);dot(16,-65,6,'#fff4c0');dot(180,-49,9,'#163d31');dot(180,-49,5,wine);dot(180,-55,2,'#ffca65');
+ for(let j=0;j<63;j++)dot(17+j*13,-33,1.3,'#ffec94')
+}
 
-// ================= drawings (white on an offscreen canvas, then sampled into particles) =================
-function layout() { return { cx: W / 2, cy: H * 0.5, S: Math.min(W * 0.8, H * 0.5) }; }
+function layout(){return {cx:W/2,cy:H*.5,S:Math.min(W*.46,335)}}
 function star4(g, x, y, top, side, bottom, waist) {
   g.beginPath();
   g.moveTo(x, y - top); g.lineTo(x + waist, y - waist); g.lineTo(x + side, y); g.lineTo(x + waist, y + waist);
   g.lineTo(x, y + bottom); g.lineTo(x - waist, y + waist); g.lineTo(x - side, y); g.lineTo(x - waist, y - waist);
   g.closePath(); g.fill();
-}
-function drawMerry(g) {
-  const { cx, cy } = layout(); const fs = Math.min(W * 0.17, H * 0.2);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${SERIF}`;
-  g.fillText('圣诞快乐', cx, cy);
-  star4(g, cx - fs * 2.35, cy - fs * .35, fs * .2, fs * .13, fs * .2, fs * .03);
-  star4(g, cx + fs * 2.35, cy - fs * .35, fs * .2, fs * .13, fs * .2, fs * .03);
 }
 function drawTown(g) {
   const { cx, cy, S } = layout();
@@ -76,7 +321,7 @@ function sheep(g, x, y, s, flip) {
   g.lineWidth = s * .09; g.lineCap = 'round';
   [-.38, -.16, .16, .38].forEach(dx => { g.beginPath(); g.moveTo(x + dx * s, y - s * .25); g.lineTo(x + dx * s, y + s * .08); g.stroke(); });
 }
-const SHEEP_AT = [[-.8, .02, 0], [-.55, .06, 1], [-.3, .0, 0], [-.05, .05, 0], [.18, .02, 1], [-.67, -.16, 0]];
+const SHEEP_AT = [[-.74,.0,0],[-.36,-.03,0],[.04,.02,1]];
 function fieldGeo() { const { cx, cy, S } = layout(); const k = Math.min(1, W * .92 / (2 * S)); return { cx, cy, S, s: S * k, gy: cy + S * .4 }; }
 function drawFieldBase(g) {
   const { cx, cy, S, s, gy } = fieldGeo();
@@ -92,19 +337,7 @@ function drawFieldBase(g) {
   g.beginPath(); g.moveTo(x + S * .03, base - S * .36); g.lineTo(x + S * .13, base - S * .33); g.stroke();
   for (const [dx, dy] of [[-.7, -.62], [-.35, -.75], [0, -.7], [.3, -.8], [.75, -.62], [-.9, -.45]]) { g.beginPath(); g.arc(cx + dx * s, cy + dy * S, S * .008, 0, Math.PI * 2); g.fill(); }
 }
-function drawSheep(i) { return g => { const { cx, S, s, gy } = fieldGeo(); const [dx, dy, fl] = SHEEP_AT[i]; sheep(g, cx + dx * s, gy + dy * S, S * .17, fl); }; }
-function drawStarScene(g) {
-  const { cx, cy, S } = layout();
-  const y = cy - S * .12;
-  star4(g, cx, y, S * .36, S * .2, S * .48, S * .045);
-  g.save(); g.translate(cx, y); g.rotate(Math.PI / 4); star4(g, 0, 0, S * .13, S * .13, S * .13, S * .03); g.restore();
-  g.lineWidth = S * .012; g.beginPath(); g.arc(cx, y, S * .085, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = S * .006; g.setLineDash([S * .01, S * .035]);
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + .26; g.beginPath(); g.moveTo(cx + Math.cos(a) * S * .3, y + Math.sin(a) * S * .3); g.lineTo(cx + Math.cos(a) * S * .62, y + Math.sin(a) * S * .62); g.stroke(); }
-  g.setLineDash([]);
-  const hy = cy + S * .5; g.lineWidth = S * .012;
-  g.beginPath(); g.moveTo(cx - S * .9, hy + S * .04); g.quadraticCurveTo(cx - S * .45, hy - S * .1, cx, hy); g.quadraticCurveTo(cx + S * .45, hy + S * .08, cx + S * .9, hy - S * .02); g.stroke();
-}
+function drawSheep(i) { return g => { const { cx, S, s, gy } = fieldGeo(); const [dx, dy, fl] = SHEEP_AT[i]; sheep(g, cx + dx * s, gy + dy * S, S * .21, fl); }; }
 function stableGeo() { const { cx, cy, S } = layout(); return { cx, cy, S, gy: cy + S * .48 }; }
 function drawStable(g) {
   const { cx, cy, S, gy } = stableGeo();
@@ -143,138 +376,6 @@ function drawBaby(g) {
   g.setLineDash([S * .01, S * .028]); g.lineWidth = S * .007;
   g.beginPath(); g.moveTo(cx, cy - S * .44); g.lineTo(cx - S * .02, cy + S * .17); g.stroke(); g.setLineDash([]);
 }
-function trainBox() { const { cx, cy, S } = layout(); const T = Math.min(S, W * .9 / 1.5); return { cx, cy: cy + T * .08, T, x0: cx - T * .74 }; }
-function drawTrain(g) {
-  const { cy, T, x0 } = trainBox();
-  g.beginPath(); g.roundRect(x0, cy - T * .05, T * .5, T * .22, T * .06); g.fill();
-  g.fillRect(x0 + T * .08, cy - T * .17, T * .07, T * .13); g.fillRect(x0 + T * .06, cy - T * .2, T * .11, T * .04);
-  g.fillRect(x0 + T * .26, cy - T * .1, T * .06, T * .06);
-  g.fillRect(x0 + T * .46, cy - T * .2, T * .24, T * .37); g.fillRect(x0 + T * .43, cy - T * .24, T * .3, T * .04);
-  g.clearRect(x0 + T * .51, cy - T * .15, T * .14, T * .1);
-  g.beginPath(); g.moveTo(x0 + T * .02, cy + T * .17); g.lineTo(x0 - T * .07, cy + T * .28); g.lineTo(x0 + T * .06, cy + T * .28); g.closePath(); g.fill();
-  const c0 = x0 + T * .78;
-  g.fillRect(c0, cy - T * .14, T * .66, T * .31);
-  g.beginPath(); g.moveTo(c0 - T * .02, cy - T * .14); g.quadraticCurveTo(c0 + T * .33, cy - T * .26, c0 + T * .68, cy - T * .14); g.closePath(); g.fill();
-  for (let i = 0; i < 3; i++) g.clearRect(c0 + T * (.05 + i * .13), cy - T * .08, T * .09, T * .1);
-  g.clearRect(c0 + T * .47, cy - T * .09, T * .12, T * .24);
-  g.fillRect(x0 + T * .7, cy + T * .08, T * .08, T * .03);
-  g.lineWidth = T * .022;
-  [x0 + T * .1, x0 + T * .27, x0 + T * .55, c0 + T * .12, c0 + T * .54].forEach((x, i) => { const r = i === 2 ? T * .09 : T * .07; g.beginPath(); g.arc(x, cy + T * .34 - r, r, 0, Math.PI * 2); g.stroke(); });
-  g.beginPath(); g.moveTo(x0 + T * .1, cy + T * .27); g.lineTo(x0 + T * .55, cy + T * .25); g.stroke();
-}
-function drawSteam(g) {
-  const { cy, T, x0 } = trainBox(); g.lineWidth = T * .012;
-  [[.12, -.29, .045], [.18, -.38, .06], [.28, -.46, .075], [.42, -.52, .085], [.58, -.55, .07]].forEach(([dx, dy, r]) => { g.beginPath(); g.arc(x0 + T * dx, cy + T * dy, T * r, 0, Math.PI * 2); g.stroke(); });
-}
-function drawPlatform(g) {
-  const { cy, T, x0 } = trainBox(); const y = cy + T * .36;
-  g.fillRect(W * .04, y, W * .92, T * .018);
-  g.lineWidth = T * .008; g.setLineDash([T * .03, T * .03]); g.beginPath(); g.moveTo(W * .04, y + T * .06); g.lineTo(W * .96, y + T * .06); g.stroke(); g.setLineDash([]);
-  const lx = Math.max(W * .06, x0 - T * .2);
-  g.fillRect(lx, y - T * .5, T * .012, T * .5); g.beginPath(); g.arc(lx + T * .006, y - T * .53, T * .035, 0, Math.PI * 2); g.fill();
-}
-function drawTitle(g) {
-  const { cx, cy } = layout(); const fs = Math.min(W * .2, H * .22);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${fs}px ${SERIF}`;
-  g.fillText('天国列车', cx, cy - fs * .1);
-  star4(g, cx, cy - fs * 1.0, fs * .16, fs * .1, fs * .2, fs * .025);
-  g.fillRect(cx - fs * 1.3, cy + fs * .56, fs * 2.6, Math.max(2, fs * .02));
-}
-
-function sample(drawFn) {
-  const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
-  const g = oc.getContext('2d'); g.fillStyle = '#fff'; g.strokeStyle = '#fff';
-  drawFn(g);
-  const d = g.getImageData(0, 0, W, H).data, step = Math.max(2, Math.round(Math.min(W, H) / 380)), pts = [];
-  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
-    if (d[(y * W + x) * 4 + 3] <= 128) continue;
-    let n = 0, m = 0; const rr = step * 4;
-    for (let oy = -rr; oy <= rr; oy += step) for (let ox = -rr; ox <= rr; ox += step) {
-      const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; m++; if (d[(yy * W + xx) * 4 + 3] > 128) n++; }
-    const fill = n / m;
-    if (fill > .6 && rand() < (fill - .6) * 1.1) continue;
-    pts.push([x + (rand() - .5) * step, y + (rand() - .5) * step, 1.25 - .6 * fill]);
-  }
-  return pts;
-}
-function buildSet(groups) {
-  const want = Math.round(N * .86), sampled = groups.map(([fn, grp]) => [sample(fn), grp]);
-  const total = sampled.reduce((a, [p]) => a + p.length, 0), list = [];
-  for (const [p, grp] of sampled) {
-    const k = Math.min(p.length, Math.round(want * p.length / Math.max(total, 1)));
-    for (let i = 0; i < k; i++) { const j = i + Math.floor(rand() * (p.length - i)); [p[i], p[j]] = [p[j], p[i]]; list.push([p[i][0], p[i][1], grp, p[i][2]]); }
-  }
-  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-  return list;
-}
-function buildSets() {
-  sets = {
-    merry: buildSet([[drawMerry, 0]]),
-    town: buildSet([[drawTown, 0]]),
-    field: buildSet([[drawFieldBase, 0], ...SHEEP_AT.map((_, i) => [drawSheep(i), 10 + i])]),
-    star: buildSet([[drawStarScene, 0]]),
-    nativity: buildSet([[drawStable, 0], [drawBaby, 2]]),
-    train: buildSet([[drawPlatform, 0], [drawTrain, 1], [drawSteam, 3]]),
-    title: buildSet([[drawTitle, 0]]),
-  };
-}
-
-// ================= particles =================
-const COLORS = [[255, 206, 122], [255, 206, 122], [255, 214, 140], [255, 242, 218], [205, 222, 255]];
-function makeSprite(c) {
-  const s = 64, o = document.createElement('canvas'); o.width = o.height = s;
-  const g = o.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, `rgba(${c},1)`); gr.addColorStop(.45, `rgba(${c},.35)`); gr.addColorStop(1, `rgba(${c},0)`);
-  g.fillStyle = gr; g.fillRect(0, 0, s, s); return o;
-}
-function makeBg() {
-  const o = document.createElement('canvas'); o.width = W * DPR; o.height = H * DPR;
-  const g = o.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, o.height);
-  gr.addColorStop(0, '#040918'); gr.addColorStop(.55, '#0a1736'); gr.addColorStop(1, '#16264f');
-  g.fillStyle = gr; g.fillRect(0, 0, o.width, o.height);
-  const v = g.createRadialGradient(o.width / 2, o.height * .5, 0, o.width / 2, o.height * .5, Math.max(o.width, o.height) * .7);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,8,.55)'); g.fillStyle = v; g.fillRect(0, 0, o.width, o.height);
-  return o;
-}
-function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR; U = Math.min(W, H) / 900;
-  const want = W * H < 600000 ? 2600 : 4400;
-  if (want !== N) {
-    N = want; parts = [];
-    for (let i = 0; i < N; i++) parts.push({ x: rand() * W, y: rand() * H, vx: 0, vy: 0, tx: 0, ty: 0, grp: 0, amb: true, rank: 1, dens: 1,
-      hx: rand(), hy: rand(), c: Math.floor(rand() * COLORS.length), r: .9 + rand() * 1.5, ph: rand() * 6.283, sp: .6 + rand() * 1.6, delay: 0 });
-  }
-  sky = []; for (let i = 0; i < 140; i++) sky.push([rand() * W, rand() * H * .9, rand() * 1.1 + .3, rand() * 6.28]);
-  bg = makeBg(); buildSets();
-  if (scene) assign(scene, false);
-}
-function assign(name, kick) {
-  scene = name; sceneT = 0;
-  const list = sets[name], order = parts.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const { cx, cy } = layout();
-  order.forEach((pi, k) => {
-    const p = parts[pi];
-    if (k < list.length) { p.tx = list[k][0]; p.ty = list[k][1]; p.grp = list[k][2]; p.dens = list[k][3]; p.amb = false; p.rank = k / list.length; }
-    else { p.amb = true; p.grp = -1; p.rank = 1; }
-    if (kick) {
-      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) + 1, f = (60 + rand() * 160) * U;
-      p.vx += dx / d * f + (rand() - .5) * 80 * U; p.vy += dy / d * f + (rand() - .5) * 80 * U; p.delay = rand() * .9;
-    }
-  });
-}
-function burst(fall) {
-  const { cx, cy } = layout();
-  for (const p of parts) {
-    const a = rand() * Math.PI * 2, v = (350 + rand() * 1100) * U;
-    p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 200 * U;
-    if (fall) { p.x = cx + (rand() - .5) * 60 * U; p.y = cy + (rand() - .5) * 60 * U; }
-    p.delay = .7 + rand() * 1.1;
-  }
-}
-
-// ---------- sound (Web Audio; the same code renders the video's soundtrack) ----------
 const Sound = (() => {
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const hz = n => 440 * Math.pow(2, (NOTE[n[0]] + (n[1] === '#' ? 1 : 0) + 12 * (+n.slice(-1) + 1) - 69) / 12);
@@ -286,7 +387,7 @@ const Sound = (() => {
   const CH = ['C','C','F','C','C','C','F','GC','C','F','C','G','C','F','FC','GC'];
   const CHN = { C: ['C3','G3','E4'], F: ['F2','C3','A3'], G: ['G2','D3','B3'] };
   const up = (n, k) => n.slice(0, -1) + (+n.slice(-1) + k);
-  let ac = null, out = null, wet = null, melodyEnd = 0;
+  let ac, out;
 
   function graph(c) {
     const master = c.createGain(); master.gain.value = .9;
@@ -325,376 +426,414 @@ const Sound = (() => {
       o.connect(lp); lp.connect(e); e.connect(g.dry); e.connect(g.wet); o.start(t); o.stop(t + d + 1.7);
     }));
   }
-  function noise(c, t, d) {
-    const len = Math.floor(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0);
-    let last = 0, s = 7; for (let i = 0; i < len; i++) { s = (s * 16807) % 2147483647; last = (last + .02 * ((s / 2147483647) * 2 - 1)) / 1.02; x[i] = last * 3.5; }
-    const src = c.createBufferSource(); src.buffer = b; src.start(t); return src;
-  }
-  function train(c, g, t) {
-    const n = noise(c, t, 7), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
-    const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.5, t + 1.2); e.gain.linearRampToValueAtTime(.35, t + 4.5); e.gain.linearRampToValueAtTime(0, t + 6.8);
-    const pn = c.createStereoPanner ? c.createStereoPanner() : null;
-    n.connect(lp); lp.connect(e);
-    if (pn) { pn.pan.setValueAtTime(.8, t); pn.pan.linearRampToValueAtTime(0, t + 5.8); e.connect(pn); pn.connect(g.dry); } else e.connect(g.dry);
-    let k = t + .7, gap = .28;
-    while (k < t + 6) {
-      [0, .11].forEach(o => {
-        const cl = noise(c, k + o, .12), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.2;
-        const ce = c.createGain(); const lv = .9 * Math.max(.15, 1 - (k - t) / 7);
-        ce.gain.setValueAtTime(lv, k + o); ce.gain.exponentialRampToValueAtTime(.001, k + o + .1);
-        cl.connect(bp); bp.connect(ce); ce.connect(g.dry);
-      });
-      k += gap; gap *= 1.13;
-    }
-    const h = noise(c, t + 5.6, 1.4), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
-    const he = c.createGain(); he.gain.setValueAtTime(0, t + 5.6); he.gain.linearRampToValueAtTime(.5, t + 5.8); he.gain.exponentialRampToValueAtTime(.001, t + 7);
-    h.connect(hp); hp.connect(he); he.connect(g.dry); he.connect(g.wet);
-  }
-  function melody(c, g, t0) {
-    const beat = 60 / 72; let t = t0;
-    JLM.forEach((bar, i) => {
-      bar.forEach(([n, b]) => { musicbox(c, g, t, up(n, 1), .9); t += b * beat; });
-      const halves = CH[i].split(''), bt = t0 + i * 4 * beat;
-      halves.forEach((h, k) => pad(c, g, bt + k * 4 * beat / halves.length, CHN[h], 4 * beat / halves.length, 1));
-    });
-    pad(c, g, t, ['C3', 'G3', 'C4', 'E4'], 3.5, 1.1); musicbox(c, g, t, 'C6', .7);
-    return t + 5;
-  }
-  function sceneSfx(c, g, si, t) {
-    if (si === 0) { bell(c, g, t, 'G4', .8); bell(c, g, t + .02, 'D6', .25); }
-    if (si === 1) bell(c, g, t, 'C5', .7);
-    if (si === 2) { musicbox(c, g, t, 'E6', 1.4); musicbox(c, g, t + .55, 'C6', 1.4); train(c, g, t + .4); }
-    if (si === 3) { bell(c, g, t, 'G3', .9); bell(c, g, t + 2, 'G3', 1); bell(c, g, t + 4, 'C4', 1.1); }
-  }
+
   return {
-    start() {
-      if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = graph(ac); }
-      if (ac.state === 'suspended') ac.resume();
-      if (ac.currentTime > melodyEnd) melodyEnd = melody(ac, out, ac.currentTime + .7);
+    begin(){
+      const A=window.AudioContext||window.webkitAudioContext;
+      if(!A)return;
+      ac=new A();out=graph(ac);this.volume();ac.resume().catch(()=>{});
+      return ac
     },
-    ensure() { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = graph(ac); } if (ac.state === 'suspended') ac.resume(); },
-    phrase(nb) { if (!ac) return; const beat = 60 / 72; let t = ac.currentTime + .1; JLM.slice(0, nb).forEach((bar, i) => { bar.forEach(([n, b]) => { musicbox(ac, out, t, up(n, 1), .9); t += b * beat; }); const h = CH[i].split(''); h.forEach((c, k) => pad(ac, out, ac.currentTime + .1 + i * 4 * beat + k * 4 * beat / h.length, CHN[c], 4 * beat / h.length, .8)); }); },
-    chime() { if (!ac) return; const t = ac.currentTime + .05; musicbox(ac, out, t, 'E6', 1.4); musicbox(ac, out, t + .55, 'C6', 1.4); },
-    sparkle() { if (!ac) return; const t = ac.currentTime + .05; ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => musicbox(ac, out, t + i * .11, n, .6)); },
-    warm(notes, d) { if (!ac) return; pad(ac, out, ac.currentTime + .05, notes, Math.max(1, d), 1.2); },
-    choir() { if (!ac) return; const t = ac.currentTime + .05; pad(ac, out, t, ['C3', 'G3', 'E4', 'G4', 'C5'], 3.5, 1.7); bell(ac, out, t, 'C5', .5); bell(ac, out, t + .02, 'G5', .3); },
-    scene(si) { if (ac && out) sceneSfx(ac, out, si, ac.currentTime + .05); },
-    // the whole 60-second soundtrack rendered offline for the video
-    async offline(times) {
-      const sr = 48000, c = new OfflineAudioContext(2, sr * 60, sr), g = graph(c);
-      melody(c, g, times[0]); times.forEach((t, i) => sceneSfx(c, g, i, t));
-      const buf = await c.startRendering();
-      const L = buf.getChannelData(0), R = buf.getChannelData(1), pcm = new Int16Array(L.length * 2);
-      for (let i = 0; i < L.length; i++) { pcm[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; pcm[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
-      let s = ''; const u8 = new Uint8Array(pcm.buffer);
-      for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-      return btoa(s);
+    volume(){if(out)out.dry.gain.setTargetAtTime(muted?0:.78,ac.currentTime,.04)},
+    stop(){if(ac)ac.close().catch(()=>{});ac=out=null},
+    play(i){
+      if(!ac||muted)return;
+      const t=ac.currentTime+.04;
+      if(i===0||i===1){
+        const notes=i===0?['C5','G5','C6','E6']:['C6','E6','G6','C7'];
+        notes.forEach((n,k)=>musicbox(ac,out,t+k*.17,n,.8));
+        pad(ac,out,t,i?CHN.F:CHN.C,2.1,.9)
+      }
+      if(i===2){
+        let at=t;
+        JLM.slice(0,2).forEach((bar,k)=>{
+          pad(ac,out,at,CHN[CH[k]],2.6,.85);
+          for(const [n,b] of bar){musicbox(ac,out,at,up(n,1),.86);at+=b*.72}
+        })
+      }
+      if(i===3){musicbox(ac,out,t,'E6',1.2);musicbox(ac,out,t+.46,'C6',1.3)}
+      if(i===4){
+        pad(ac,out,t,['G2','D3','B3','G4'],2.3,.82);
+        pad(ac,out,t+2.4,['C3','G3','E4','C5'],3,.9)
+      }
+      if(i===5)bell(ac,out,t,'C5',.68);
     }
-  };
+  }
 })();
 
+function resize(){
+ const w=innerWidth,h=innerHeight;
+ H=900;W=H*w/h;D=Math.min(2,window.devicePixelRatio||1,2100/w)*h/H;S=Math.min(1,W/1150);
+ cv.width=Math.round(W*D);cv.height=Math.round(H*D);g.setTransform(D,0,0,D,0,0);
+ sky=cache(W,H,D,mountains);front=cache(W,H,D,bridge);arc=cache(W,730,D,trail);
+ train=cache(910,154,Math.max(D*1.35,1.5),()=>at(10,144,1,locomotive));
+ const rnd=random(42);
+ stars=Array.from({length:Math.floor(W*1.25)},()=>[rnd()*W,rnd()*650,rnd()**4*1.7+.3,rnd()*tau]);
+ snow=Array.from({length:Math.floor(W*.19)},()=>[rnd()*W,rnd()*H,.45+rnd()**2*1.6,rnd()*tau]);
+ smoke=[];sparks=[];particles=[];
+ const maps=[[[drawTown,0]],[[drawFieldBase,0],...SHEEP_AT.map((_,i)=>[drawSheep(i),i+1])],[[drawStable,0],[drawBaby,1]]];
+ for(const groups of maps){
+  const points=[];
+  for(const [fn,id] of groups){
+   const a=cache(W,H,1,()=>{g.fillStyle=g.strokeStyle='#fff';fn(g)});
+   const data=a.getContext('2d').getImageData(0,0,a.width,a.height).data;
+   for(let y=176;y<650;y+=2)for(let x=0;x<W;x+=2)
+    if(data[(y*a.width+x)*4+3]>95)points.push({x:x+rnd()*1.5,y:y+rnd()*1.5,id,r:rnd(),p:rnd()*tau})
+  }
+  particles.push(points.filter(()=>rnd()<4800/points.length))
+ }
+}
+function spray(x,y,n=75){
+ for(let i=0;i<n;i++){
+ const a=Math.random()*tau,v=50+Math.random()*240;
+ sparks.push({x,y,vx:v*Math.cos(a),vy:v*Math.sin(a)-60,b:t,life:.7+Math.random()*1.1})
+ }
+}
+function dust(){
+ g.save();g.globalCompositeOperation='lighter';
+ sparks=sparks.filter(p=>t-p.b<p.life);
+ for(const p of sparks){
+ const a=t-p.b,u=1-a/p.life;
+ g.globalAlpha=u;let x=p.x+p.vx*a,y=p.y+p.vy*a+70*a*a;
+ line(x,y,x-p.vx*.036*u,y-(p.vy+140*a)*.036*u,'#ffc35c',1.7*u);dot(x,y,1.7*u,'#fff2c4')
+ }
+ g.restore()
+}
+function engine(x,y,k,energy){
+ const a=x+46*k,b=y-123*k;
+ if(t-lastPuff>.08/(1+energy*2)){
+ lastPuff=t;smoke.push({b:t,x:a,y:b,j:Math.random()})
+ }
+ smoke=smoke.filter(p=>t-p.b<4);
+ for(const p of smoke){
+ const a=t-p.b;
+ alpha((1-a/4)*.24,()=>halo(p.x+(a*74+a*a*19)*k,p.y-(a*36+25*p.j*a+energy*38*a)*k,(21+a*33)*(p.j*.9+.7)*k,'#ffedd6'))
+ }
+ at(x,y,k,()=>{
+ const beam=g.createLinearGradient(16,0,-275,0);beam.addColorStop(0,'#fff3a6bf');beam.addColorStop(1,'#f7cb6b00');
+ path('M16 -68L-290 -151V1L16 -62Z',beam);
+ g.drawImage(train,-10,-144,910,154);halo(16,-65,92,'#ffae3590');halo(16,-65,39,'#ffce6a');sparkle(16,-65,15);
+ for(let i=0;i<2;i++)halo(459+i*272,-63,95,'#ff972522')
+ })
+}
+function skyView(cover,night){
+ g.drawImage(sky,0,0,W,H);
+ alpha(night,()=>box(0,0,W,H,'#030e26cc'));
+ for(const [x,y,r,a] of stars){
+ g.globalAlpha=(.53+.39*Math.sin(a+t*1.3))*(y<440?1:.55);
+ if(r>1.92)sparkle(x,y,r*3.4);else dot(x,y,r*.8,'#f3f9ff')
+ }
+ g.globalAlpha=1;
+ alpha(cover,()=>{
+ g.drawImage(arc,0,0,W,730);
+ beacon(W/2,125,Math.min(51,W*.088)*(1+.06*Math.sin(t*2)));
+ });
+}
+function foreground(){
+ g.drawImage(front,0,0,W,H);
+ for(const [x,y,r,a] of snow){
+ const sx=(x+Math.sin(t*.9+a)*16+t*r*4)%W,sy=(y+t*r*15)%900;
+ g.globalAlpha=(.3+.17*Math.cos(a+t))*(sy<460?.55:1);
+ dot(sx,sy,r,'#eefaff')
+ }
+ g.globalAlpha=1;
+}
+function picture(i,age,v){
+ const L=layout(),k=L.S;
+ const weight=i===2?v:level;
+ const cy=i===1?H*.5-k*.28:H*.5-k*.35;
+ halo(W/2,H/2,270,'#ffb85129');
+ if(i===0||i===1)resonance(W/2,cy,weight);
+ if(i!==2)beacon(W/2,cy,(i===0?25:17)+v*25+weight*14);
+ 
+ g.save();g.globalCompositeOperation='lighter';
+ for(const p of particles[i]){
+ const target=i===0?clip(.14+v*.97):i===1?(p.id===0||v*3>=p.id-.05?1:0):p.id===0?1:v;
+ const f=rise(target,p.r*.88,p.r*.88+.12)*rise(age,p.r*.36,1.68+p.r*.5);
+ const j=1-f,ang=p.p+t*.32;
+ let x=p.x+Math.cos(ang)*j*250+Math.cos(ang*4),y=p.y+Math.sin(ang)*j*210+Math.sin(ang*4);
+ const d=Math.hypot(x-point.x,y-point.y),flee=clip(1-d/100)*clip(1-(t-point.t)*1.3);
+ x+=(x-point.x)*flee*2;y+=(y-point.y)*flee*2;
+ g.globalAlpha=(.08+.85*f)*(.73+.24*Math.sin(t*2+p.p));
+ box(x,y,2.2+p.r,2.1+p.r,p.r>.67?'#ffe8ae':'#ffb450');
+ if(p.r>.979&&f>.7)sparkle(x,y,6,'#fff6ca')
+ }
+ g.restore();
+ if(i===2&&v>0)halo(W/2,H*.5+k*.24,v*120,'#ffaf467f')
+}
+function resonance(x,y,force){
+ if(force<.03)return;
+ for(let j=0;j<3;j++){
+ const phase=(t*.84+j/3)%1;
+ alpha(force*(1-phase)*.64,()=>{
+ g.beginPath();g.arc(x,y,40+phase*155,0,tau);g.strokeStyle='#ffd590';g.lineWidth=1.5+force;g.stroke();
+ for(let i=0;i<22;i++){
+ const a=i*tau/22+t*.6+phase*.5,r=38+phase*165+Math.sin(4*i)*7;
+ sparkle(x+r*Math.sin(a),y+r*Math.cos(a),2.2+3*force)
+ }
+ })
+ }
+}
+function meter(v){
+ const w=Math.min(W*.56,398),y=mode==='ready'?523:670;
+ for(let i=-27;i<=27;i++){
+ const x=W/2+i*w/56,r=Math.cos(i*.44+t*4)*.5+.5;
+ let h=3+level*(10+26*r)*(1-Math.abs(i)/39);
+ line(x,y-h/2,x,y+h/2,(i+27)/54<=v?'#ffe19d':'#9bbad7ad',Math.min(3,w/100))
+ }
+}
 
-// ================= the story, stage by stage =================
-// kind: energy 越响越快 · sustain 持续发声 · burst 一声一声数 · quiet 安静 · beat 节拍 · shout 齐喊一次
-const STAGES = [
-  { key: 'merry', scene: 'merry', story: null, prompt: '先来热身！大家一起大声说：', sound: '圣诞快乐！', kind: 'energy', mark: .3, rate: 1.1,
-    done: ['今天，请你用声音和我们一起讲一个故事'], hold: 5, sfx: 'bells' },
-  { key: 'town', scene: 'town', story: ['两千年前的一个夜晚……'], warm: ['A2', 'E3', 'C4', 'E4'], prompt: '一起吹起夜风：', sound: '呼——', kind: 'sustain', mark: .2, need: 5,
-    done: ['伯利恒城静静地睡着了'], hold: 4, sfx: 'sparkle' },
-  { key: 'field', scene: 'field', story: ['城外的野地里，牧羊人正在看守羊群'], warm: ['F2', 'C3', 'A3', 'C4'], prompt: '小羊醒了！大家学小羊叫：', sound: '咩——咩——', kind: 'burst', mark: .22, count: 6,
-    done: ['夜间，牧羊人按着更次看守羊群'], small: '路加福音 2:8', hold: 5, sfx: 'sparkle' },
-  { key: 'star', scene: 'star', story: ['忽然，天上发出了大光！'], warm: ['G2', 'D3', 'B3', 'D4'], prompt: '一起拍手，让光照亮夜空！', sound: '啪！啪！啪！', kind: 'energy', mark: .18, rate: .24,
-    done: ['天使说：今天在大卫的城里，为你们生了救主'], small: '路加福音 2:11', hold: 6, sfx: 'choir' },
-  { key: 'halle', scene: 'star', story: null, prompt: '跟着天使一起赞美，大声喊：', sound: '哈利路亚！', kind: 'shout', mark: .6,
-    done: ['牧羊人急忙赶往伯利恒'], hold: 4, sfx: 'halle' },
-  { key: 'ox', scene: 'nativity', story: ['他们找到了一个小小的马棚'], warm: ['C3', 'G3', 'E4'], prompt: '马棚里有牛和驴，学牛叫：', sound: '哞——', kind: 'sustain', mark: .2, need: 4.5,
-    done: ['马槽空着，好像在等一位客人'], hold: 3.5, sfx: 'warm' },
-  { key: 'quiet', scene: 'nativity', story: null, prompt: '嘘——小婴孩要睡了，请大家安静……', sound: '嘘——', kind: 'quiet', mark: .16, need: 6,
-    done: ['马利亚生了头胎的儿子，用布包起来，放在马槽里'], small: '路加福音 2:7', hold: 9, sfx: 'lullaby' },
-  { key: 'beat', scene: 'train', story: ['耶稣降生，是神亲自来邀请我们回家', '今天，这份邀请就像一列开往天国的列车'], warm: ['F2', 'C3', 'A3', 'F4'], prompt: '列车出发了！一起拍手跺脚：', sound: '哐当！哐当！', kind: 'beat', mark: .28, count: 20,
-    done: ['列车越来越近了……'], hold: 2, sfx: '' },
-  { key: 'whistle', scene: 'train', story: null, prompt: '列车要进站了，学汽笛：', sound: '呜——！', kind: 'sustain', mark: .22, need: 3.5,
-    done: ['列车来了，你上车吗？'], hold: 6, sfx: 'chime' },
-  { key: 'shout', scene: 'train', story: ['车门开了，列车长在招手'], prompt: '三、二、一，大家一起喊：', sound: '上车！', kind: 'shout', mark: .62,
-    done: [], hold: 1e9, sfx: 'title' },
+const rounds=[
+ {start:0,resolve:9,label:'伯利恒的夜晚',title:'一起喊，点亮小城',action:'圣诞快乐！',hint:'声音越响，星光越亮',done:'两千年前，伯利恒的夜空亮了',after:'城外，牧羊人正守着羊群。'},
+ {start:14,resolve:24,label:'城外的牧场',title:'学小羊叫，唤来三只羊',action:'咩　咩　咩',hint:'一声一只，跟着主持人叫',done:'天使向牧羊人报了好消息',after:'救主耶稣降生了！'},
+ {start:30,resolve:40,label:'马槽旁',title:'一起安静三秒',action:'轻轻地，别出声',hint:'看星光落在马槽里',done:'马槽里躺着婴孩耶稣',after:'祂来到世上，邀请我们回家。'},
+ {start:46,resolve:59,label:'天国的邀请',title:'一起拍手，把列车迎进站',action:'拍　拍　拍',hint:'拍六下，每一拍都让列车靠近',done:'今晚，这份邀请化作一列火车',after:'它开往天国。'},
+ {start:65,resolve:74,label:'站台上',title:'一起拉响汽笛',action:'呜——',hint:'把声音拉长，看蒸汽升起来',done:'车门开了，列车长伸出了手',after:'如果是你，会不会上车？'}
 ];
-const OUTRO = [[2.5, 7, '主日学圣诞哑剧'], [7.5, 12.5, '站台上的每一个人，都要做出自己的选择'], [13, 17.5, '请安静观看——']];
-const STORY_LINE = 4.5;
-
-let mode = 'start';             // start → calib → play
-let st = -1, phase = '', phT = 0, prog = 0, shown = 0, count = 0, fired = false, burstDone = false;
-let floorDb = -60, sens = 0, lvl = 0, lvlSlow = 0, lastDb = -99, lastBeat = -9, holdLoud = 0, beatFlash = 0;
-let sounding = false, soundFrom = 0, lastCount = -9;
-let micAc = null, an = null, abuf = null, micOk = false, calib = [], calibFrom = 0;
-let msg = '', msgUntil = 0, help = false;
-function say(t, s = 3) { msg = t; msgUntil = clock + s; }
-
-function startShow() {
-  if (mode !== 'start') return;
-  mode = 'calib'; calib = []; calibFrom = clock; Sound.ensure();
-  try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
-  const A = window.AudioContext || window.webkitAudioContext; micAc = new A(); micAc.resume && micAc.resume();
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return micFail();
-  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-    .then(s => { const src = micAc.createMediaStreamSource(s); an = micAc.createAnalyser(); an.fftSize = 1024; abuf = new Float32Array(an.fftSize); src.connect(an); micOk = true; calibFrom = clock; })
-    .catch(micFail);
+const end=104,point={x:-500,y:-500,t:-10};
+let mode='home',muted=false,stream,analyser,buf,ac,request=0,floor=-60,sensitivity=0,db=-100,level=0;
+let samples=[],calibAt=0,origin=0,round=-1,value=0,shown=0,played=false,beat=-1,peak=0,armed=true;
+let applaudedAt=0,timer,toastTimer,pressTimer,hold=false,lastCopy='',phaseAt=0,demo=false;
+function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2200)}
+function setMode(m){
+ mode=m;$('cover').hidden=m!=='home';$('show').hidden=['home','end'].includes(m);
+ cv.style.cursor=m==='home'?'default':m==='play'||m==='end'?'none':'pointer';
+ $('curtain').style.opacity=m==='end'?1:0;
+ $('toast').hidden=true;lastCopy='';
+ if(m==='end'||m==='home')$('stats').hidden=true;
 }
-function micFail() { micOk = false; mode = 'play'; beginStage(0); say('没有拿到麦克风，可以按空格键一步步推进', 10); }
-
-function readLevel(dt) {
-  let raw = 0;
-  if (an) {
-    an.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i];
-    lastDb = 20 * Math.log10(Math.sqrt(s / abuf.length) + 1e-9);
-    if (mode === 'calib') calib.push(lastDb); else if (lastDb < floorDb) floorDb += (lastDb - floorDb) * .02;
-    raw = (lastDb - floorDb - 4 + sens * 3) / 24;
+function copy(label,title,action='',hint='',outro=false){
+ const key=[label,title,action,hint,outro].join('|');
+ if(key===lastCopy)return;
+ lastCopy=key;phaseAt=t;
+ $('label').textContent=label;$('mainText').textContent=title;$('action').textContent=action;$('hint').textContent=hint;
+ $('show').classList.toggle('outro',outro);$('mainText').classList.toggle('gold',outro)
+}
+function release(){
+ request++;analyser=null;
+ if(stream)stream.getTracks().forEach(track=>track.stop());
+ stream=null;level=0;
+}
+function reset(m='home'){
+ clearTimeout(timer);clearTimeout(pressTimer);release();Sound.stop();ac=null;
+ round=-1;value=shown=0;demo=false;smoke=[];sparks=[];setMode(m);
+ $('counter').textContent='';$('show').style.opacity=1
+}
+function fallback(){
+ release();demo=true;setMode('ready')
+}
+async function prepare(automatic){
+ if(mode!=='home')return;
+ document.activeElement?.blur();
+ try{ac=Sound.begin()}catch(e){ac=null}
+ if(automatic){demo=true;begin();return}
+ setMode('permission');
+ const ticket=++request;
+ try{
+  if(!ac||!navigator.mediaDevices?.getUserMedia)return fallback();
+  const input=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+  if(ticket!==request){input.getTracks().forEach(track=>track.stop());return}
+  stream=input;
+  stream.getAudioTracks()[0].onended=()=>{
+   if(ticket!==request)return;
+   if(mode==='play'){release();demo=true;toast('麦克风已断开，已切换自动演示')}else fallback()
+  };
+  analyser=ac.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);
+  ac.createMediaStreamSource(input).connect(analyser);
+  calibrate();
+ }catch(e){if(ticket===request)fallback()}
+}
+function calibrate(){
+ if(!analyser||mode==='play')return;
+ setMode('calibrate');samples=[];calibAt=performance.now()/1000;
+}
+function begin(){
+ if(ac?.state==='suspended')ac.resume().catch(()=>{});
+ setMode('play');origin=performance.now()/1000;round=-1;level=0;smoke=[];
+ timer=setTimeout(()=>reset('end'),end*1000)
+}
+function listen(){
+ if(!analyser)return;
+ analyser.getFloatTimeDomainData(buf);
+ let energy=0;for(const s of buf)energy+=s*s;
+ db=20*Math.log10(Math.max(1e-6,Math.sqrt(energy/buf.length)));
+ if(mode==='calibrate'){
+ samples.push(db);
+ if(t-calibAt>=3){
+  samples.sort((a,b)=>a-b);
+  floor=Math.max(-83,Math.min(-23,samples[Math.floor(samples.length*.55)]));
+  setMode('ready')
+ }
+ }
+ const raw=clip((db-floor-3+sensitivity*2)/21);
+ level+=(raw-level)*(1-Math.exp(-dt*(raw>level?65:10)));
+}
+function respond(i,elapsed){
+ const s=rounds[i],age=elapsed-s.start,span=s.resolve-s.start;
+ const step=Math.min(dt,.08),quiet=i===2,n=i===1?3:i===3?6:0;
+ if(age>=1.4&&elapsed<s.resolve&&!played){
+  if(demo&&value<1){
+   const time=age-2;
+   if(n){
+    const interval=i===1?1.83:1.22;
+    const progress=time/interval;
+    level=progress<0||progress>=n?0:Math.pow(1-progress%1,3);
+    value=clip((Math.floor(progress)+1)/n)
+   }else{
+    const u=clip(time/(i===0?3:4));
+    level=quiet?0:Math.sin(u*pi)*(.82+.15*Math.cos(t*13));value=u
+   }
+  }else if(n&&value<1){
+   const threshold=i===1?.22:.29;
+   if(level<threshold*.62||level<peak*.43)armed=true;
+   if((armed&&level>threshold||level>peak+.21&&level>.35)&&t-beat>(i===1?.48:.34)){
+    value=clip((Math.round(value*n)+1)/n);beat=t;armed=false
+   }
+   peak+=(level-peak)*(1-Math.exp(-step*5))
+  }else if(quiet&&value<1){
+   value=clip(value+step*(level<.17?1/3:-.36))
+  }else if(!quiet&&level>.19)value=clip(value+step*(.45+level)/(i===0?1.16:2.45))
+ }
+ const goal=Math.max(value,rise(age,span-3,span-.65));
+ if(n&&Math.floor(goal*n)>Math.floor(shown*n+.001)&&!hold){
+  hold=true;spray(i===1?W/2+layout().S*SHEEP_AT[Math.min(2,Math.floor(goal*n)-1)][0]:W*(.67-.37*goal),i===1?530:620,54)
+ }
+ shown+=(goal-shown)*(1-Math.exp(-dt*(i===1?12:5)));
+ if(Math.floor(goal*n)<=Math.floor(shown*n+.001))hold=false;
+ if(!played&&goal>=.9999){
+  played=true;value=1;applaudedAt=age;Sound.play(i);
+  spray(W/2,i<3?394:580,146);
+  if(i===4)release();if(demo)level=0
+ }
+ const done=elapsed>=s.resolve;
+ if(done)copy(s.label,s.done,s.after);
+ else if(played&&applaudedAt<=span-2.6){
+  copy(s.label,['小城亮起来了！','三只小羊都来了！','看，马槽里的婴孩！','列车进站了！','汽笛响了！'][i],
+   ['抬头看那颗星','听，天使带来了好消息','让我们静静地看一看','下一声，轮到汽笛了','看看谁在车门口'][i])
+ }else copy(s.label,s.title,s.action,s.hint);
+ const caption=!done&&!played&&(n||quiet)?(n?Math.floor(goal*n+.01)+' / '+n:Math.ceil((1-goal)*3)+' 秒'):'';
+ if($('counter').textContent!==caption)$('counter').textContent=caption;
+ return done
+}
+function show(elapsed){
+ if(elapsed>=end){reset('end');return}
+ const i=elapsed>=80?5:rounds.reduce((z,s,k)=>elapsed>=s.start?k:z,0);
+ if(i!==round){
+  round=i;value=shown=peak=0;armed=true;played=hold=false;
+  if(i===5){release();Sound.play(5);spray(W/2,225,220);$('stats').hidden=true}
+ }
+ const age=elapsed-(rounds[i]?.start??80);
+ if(i===5){
+  const pull=rise(age,0,3);
+  skyView(rise(age,12,15),.36-.13*pull);
+  g.save();g.translate(0,-84*(1-pull));
+  engine(mix(W*.19,W*.5-365*S,pull),690,mix(Math.min(1.45,W/775),S,pull),0);foreground();g.restore();
+  if(pull<1)box(0,900-84*(1-pull)-1,W,86,'#030c20');
+  if(age>=13&&!played){played=true;spray(W*.29,292,145);spray(W*.71,292,145);Sound.play(0)}
+  dust();
+  if(age<6)copy('主日学圣诞哑剧','接下来的故事没有一句台词','请看列车长的手','他会邀请谁上车？');
+  else if(age<13)copy('请留意他的动作','有位乘客已经上了车','他为什么一次次回头？');
+  else copy('主日学圣诞哑剧','天国列车','请安静观看','',true);
+  $('curtain').style.opacity=rise(age,21,24);
+ }else{
+  const done=respond(i,elapsed);
+  skyView(0,i<3?.98:.36);
+  if(i<3){
+   alpha(1-rise(age,rounds[i+1].start-rounds[i].start-.8,rounds[i+1].start-rounds[i].start),()=>picture(i,age,shown));
+   box(0,615,W,286,gradient(615,110,'#030c2000','#030c20'));
+   if(!done&&!played)meter(shown)
+  }else{
+   const k=Math.min(1.45,W/775);
+   const pos=i===3?mix(W*.82,W*.19,shown):W*.19;
+   const height=606;
+   const offset=height-690;
+   g.save();g.translate(0,offset);
+   engine(pos,690,k,i===4?shown*.7+level:level*.3);
+   if(i===4)resonance(pos+46*k,690-123*k,level);
+   foreground();g.restore();
+   box(0,780,W,121,'#030c20');
+   if(!done&&!played)meter(shown)
   }
-  if (typeof window.__fake === 'number') raw = window.__fake;
-  raw = Math.max(0, Math.min(1, raw));
-  lvl += (raw - lvl) * Math.min(1, dt * (raw > lvl ? 30 : 6));
-  return lvl;
+  dust()
+ }
+ $('show').style.opacity=.12+.88*rise(t-phaseAt,0,.48)
 }
-
-function beginStage(i) {
-  st = i; prog = 0; shown = 0; count = 0; holdLoud = 0; fired = false; burstDone = false; sounding = false;
-  const s = STAGES[i];
-  if (scene !== s.scene) assign(s.scene, true);
-  if (s.story) { phase = 'story'; phT = 0; if (s.warm) Sound.warm(s.warm, s.story.length * STORY_LINE - 1.2); }
-  else { phase = 'listen'; phT = 0; }
-}
-function complete() {
-  if (phase !== 'listen') return;
-  const s = STAGES[st]; prog = 1; phase = 'done'; phT = 0;
-  if (s.kind === 'burst') count = s.count;
-  ({ bells: () => Sound.scene(0), sparkle: () => Sound.sparkle(), choir: () => Sound.choir(), warm: () => Sound.warm(['C3', 'G3', 'C4', 'E4'], 3),
-     halle: () => { Sound.choir(); Sound.scene(0); }, lullaby: () => setTimeout(() => Sound.phrase(4), 700), chime: () => Sound.chime(),
-     title: () => Sound.scene(3) }[s.sfx] || (() => {}))();
-  if (s.key === 'halle') { burstDone = true; burst(false); }
-  if (s.key === 'shout') { fired = true; assign('title', false); burst(true); }
-}
-function next() {
-  if (mode === 'start') return startShow();
-  if (mode === 'calib') { floorDb = -60; mode = 'play'; beginStage(0); return; }
-  if (phase === 'story') { phase = 'listen'; phT = 0; }
-  else if (phase === 'listen') complete();
-  else if (phase === 'done' && st < STAGES.length - 1) beginStage(st + 1);
-}
-
-function listen(dt) {
-  const n = readLevel(dt);
-  if (mode === 'calib' && micOk && clock - calibFrom > 2.5) {
-    const s = calib.slice().sort((a, b) => a - b); floorDb = s[Math.floor(s.length * .5)] || -60; mode = 'play'; beginStage(0);
+function render(now){
+ if(mode==='end')return;
+ listen();
+ if(mode==='play'){
+  show(Math.max(0,now*.001-origin))
+ }else{
+  const home=mode==='home';
+  skyView(home?1:0,home?0:.68);
+  engine(W*.5-365*S,690,S,0);foreground();dust();
+  if(!home){
+   resonance(W/2,384,level);beacon(W/2,384,53+level*35);
+   if(mode==='permission')copy('演出准备','请允许使用麦克风','等待浏览器授权','轻点屏幕可改用自动演示');
+   if(mode==='calibrate')copy('正在测量环境音','请全场安静',String(Math.max(1,Math.ceil(3-t+calibAt)))+' 秒','');
+   if(mode==='ready'){
+    copy(demo?'未连接麦克风':'麦克风已连接',demo?'自动演示已就绪':'试试拍手，看看星光','轻点屏幕或按空格开场','全程 1 分 44 秒');
+    if(!demo)meter(level)
+   }
   }
-  lvlSlow += (n - lvlSlow) * Math.min(1, dt * 4); beatFlash = Math.max(0, beatFlash - dt * 3);
-  if (mode !== 'play' || st < 0) return n;
-  phT += dt;
-  const s = STAGES[st];
-  if (phase === 'story' && phT > s.story.length * STORY_LINE) { phase = 'listen'; phT = 0; }
-  if (phase === 'listen' && phT > 2.2) {          // a moment to read the prompt before we listen
-    if (s.kind === 'energy') prog += n > s.mark ? (n - s.mark + .08) * dt * s.rate : -dt * .015;
-    if (s.kind === 'sustain' && n > s.mark) prog += dt / s.need * (.6 + n);
-    if (s.kind === 'quiet') prog += n < s.mark ? dt / s.need : (n > .3 ? -dt * .6 * n : 0);
-    if (s.kind === 'beat') {
-      if (n - lvlSlow > .16 && n > s.mark && clock - lastBeat > .18) { count++; lastBeat = clock; beatFlash = 1; }
-      prog = count / s.count;
-    }
-    if (s.kind === 'burst') {                       // each bleat (or each second of a long one) brings one sheep
-      const on = n > s.mark;
-      if (on && !sounding) { sounding = true; soundFrom = clock; }
-      if (on && clock - lastCount > .9 && clock - soundFrom > .25) { count++; lastCount = clock; beatFlash = 1; }
-      if (!on && sounding) { if (clock - soundFrom > .15 && clock - lastCount > .35) { count++; lastCount = clock; beatFlash = 1; } sounding = false; }
-      count = Math.min(count, s.count); prog = count / s.count;
-    }
-    if (s.kind === 'shout') { holdLoud = n > s.mark ? holdLoud + dt : Math.max(0, holdLoud - dt * .5); prog = holdLoud / .4; }
-    prog = Math.max(0, Math.min(1, prog));
-    if (prog >= 1) complete();
-  }
-  if (phase === 'done' && st < STAGES.length - 1 && phT > s.hold) beginStage(st + 1);
-  shown += (prog - shown) * Math.min(1, dt * (s.kind === 'beat' ? 2 : 3));
-  return n;
+ }
+ if(!$('stats').hidden)$('stats').textContent=(demo?'演示':('现场 '+db.toFixed(0)+' dBFS · 环境 '+floor.toFixed(0)+' · 灵敏度 '+sensitivity))+(mode==='play'?' · 剩余 '+Math.ceil(end-t+origin)+' 秒':'')
 }
-
-function attached(p) {
-  if (p.amb) return false;
-  const s = STAGES[st]; if (!s) return false;
-  switch (s.key) {
-    case 'merry': case 'town': case 'star': return p.rank <= shown + 1e-6;
-    case 'halle': return !burstDone;
-    case 'field': return p.grp === 0 ? p.rank <= Math.min(1, (phase === 'story' ? phT : 9) / 3) : (p.grp - 10) < count;
-    case 'ox': return p.grp === 0 && p.rank <= shown + 1e-6;
-    case 'quiet': return p.grp === 0 || p.rank <= shown + 1e-6;
-    case 'beat': return p.grp !== 3;
-    case 'whistle': return p.grp !== 3 || p.rank <= shown + 1e-6;
-    case 'shout': return true;
-  }
-  return false;
+function advance(){
+ if(mode==='home')prepare(false);
+ else if(mode==='ready')begin();
+ else if(mode==='permission')fallback();
+ else if(mode==='play'&&round>=0&&round<5&&!played){value=1}
 }
-
-// ================= simulation =================
-function step(dt) {
-  clock += dt; sceneT += dt;
-  const n = listen(dt);
-  if (pointer.on && !pointer.touch && clock - pointer.t > .6) pointer.on = false;
-  if (clock - pointer.t > 2 && cv.style.cursor !== 'none') cv.style.cursor = 'none';
-  const s = STAGES[st] || {};
-  const listening = phase === 'listen';
-  const tb = trainBox(), off = s.key === 'beat' ? (W - tb.x0 + tb.T * .12) * Math.pow(1 - shown, 1.15) : 0;  // first beat: the engine's nose peeks in
-  const snow = s.key === 'town' || s.key === 'field' || s.key === 'merry' && phase === 'done';
-  const wind = s.key === 'town' && listening ? n : 0;
-  const shiver = s.key === 'quiet' && listening && n > .3 ? n * 1400 * U : 0;
-  const R = 150 * U, F = 5200 * U, breathe = Math.sin(clock * .8) * 2 * U;
-  for (const p of parts) {
-    const on = st >= 0 && attached(p);
-    let K = 16, D = 4.2, tx, ty;
-    if (on) {
-      tx = p.tx + (p.grp === 1 ? off : 0) + Math.sin(clock * 1.3 + p.ph) * 1.2 * U;
-      ty = p.ty + breathe * (p.ty / H - .5) + Math.cos(clock * 1.1 + p.ph) * 1.2 * U;
-      if (sceneT < p.delay) { K = fired ? .05 : 1.5; D = fired ? .6 : 1.2; }
-      if (shiver) { p.vx += (rand() - .5) * shiver * dt * 10; p.vy += (rand() - .5) * shiver * dt * 10; }
-      p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
-      if (fired && sceneT < p.delay) p.vy += 260 * U * dt;
-    } else if (snow) {                                 // drifting star-dust, pushed by the audience's wind
-      p.vy += (38 * U * p.sp - p.vy) * dt * 1.2;
-      p.vx += (Math.sin(clock * .5 + p.ph) * 14 * U + wind * 900 * U - p.vx) * dt * 1.4;
-      D = 0;
-      if (p.y > H + 12) { p.y = -12; p.x = rand() * W; }
-      if (p.x > W + 12) { p.x = -12; } if (p.x < -12) p.x = W + 12;
-    } else {
-      tx = p.hx * W + Math.sin(clock * .21 * p.sp + p.ph) * 40 * U; ty = p.hy * H + Math.cos(clock * .17 * p.sp + p.ph * 1.3) * 30 * U;
-      K = .8; D = 1.4; p.vx += (tx - p.x) * K * dt; p.vy += (ty - p.y) * K * dt;
-    }
-    if (pointer.on) {
-      const dx = p.x - pointer.x, dy = p.y - pointer.y, d2 = dx * dx + dy * dy;
-      if (d2 < R * R) { const d = Math.sqrt(d2) + .01, f = 1 - d / R, a = f * f * F * dt; p.vx += dx / d * a; p.vy += dy / d * a; }
-    }
-    const damp = Math.exp(-D * dt); p.vx *= damp; p.vy *= damp;
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    p.on = on;
-  }
+function full(){
+ try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('请用浏览器的全屏功能'))}catch{toast('请用浏览器的全屏功能')}
 }
-
-// ================= drawing =================
-function fadeIn(t, a, b) { return Math.max(0, Math.min(1, (t - a) / (b - a))); }
-function text(str, x, y, size, weight, color, alpha, glow) {
-  if (alpha <= 0 || !str) return;
-  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, alpha);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
-  if (glow) { ctx.shadowColor = 'rgba(255,195,100,.65)'; ctx.shadowBlur = size * .5; }
-  ctx.font = `${weight} ${size}px ${SERIF}`; ctx.fillText(str, x, y, W * .94); ctx.restore();
+function mute(){
+ muted=!muted;Sound.volume();$('sound').setAttribute('aria-label',muted?'开启音效':'静音');
+ $('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');
+ if(mode!=='home')toast(muted?'音效已关闭':'音效已开启')
 }
-function meter(label, v, mark, a, quiet, right) {
-  if (a <= 0) return;
-  const w = Math.min(W * .4, 560), h = Math.max(8, 12 * U), x = (W - w) / 2, y = H * .955;
-  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(255,240,215,.14)'; ctx.beginPath(); ctx.roundRect(x, y - h / 2, w, h, h / 2); ctx.fill();
-  const g = ctx.createLinearGradient(x, 0, x + w, 0);
-  if (quiet) { g.addColorStop(0, '#9fd3ff'); g.addColorStop(1, '#ff8a6a'); } else { g.addColorStop(0, '#ffcf7a'); g.addColorStop(1, '#fff3d6'); }
-  ctx.fillStyle = g; ctx.shadowColor = 'rgba(255,200,110,.8)'; ctx.shadowBlur = 14 * U * (beatFlash + .3);
-  ctx.beginPath(); ctx.roundRect(x, y - h / 2, Math.max(h, w * v), h, h / 2); ctx.fill();
-  ctx.shadowBlur = 0; ctx.fillStyle = '#fff4dc'; ctx.globalAlpha = a * .8; ctx.fillRect(x + w * mark - 1, y - h * 1.1, 2, h * 2.2);
-  ctx.font = `400 ${Math.max(13, 20 * U)}px ${SERIF}`; ctx.textBaseline = 'middle';
-  ctx.textAlign = 'right'; ctx.fillText(label, x - 14 * U, y);
-  ctx.textAlign = 'left'; ctx.fillText(right || '', x + w + 14 * U, y);
-  ctx.restore();
-}
-function render() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  ctx.drawImage(bg, 0, 0, W, H);
-  ctx.fillStyle = '#fff';
-  for (const [x, y, r, ph] of sky) { ctx.globalAlpha = .25 + .25 * Math.sin(clock * 1.3 + ph); ctx.fillRect(x, y, r, r); }
-  const s = STAGES[st] || {}, { cx, cy, S } = layout();
-  const live = phase === 'listen' && (s.kind === 'energy' || s.kind === 'sustain' || s.kind === 'shout') ? lvl : 0;
-  // warm glow behind the picture
-  let glow = 0, gy = cy;
-  if (st >= 0) {
-    const full = s.key === 'shout' ? 1 : (s.key === 'field' || s.key === 'beat' || s.key === 'halle' ? .8 : shown);
-    glow = full * ({ star: .6, halle: .7, quiet: .45, merry: .35, shout: .35 }[s.key] || .2) * (1 + live * .8);
-    gy = s.scene === 'star' ? cy - S * .12 : s.scene === 'nativity' ? cy + S * .25 : cy;
-    if (s.key === 'halle' && burstDone) glow *= Math.max(0, 1 - phT / 2);
-  }
-  if (glow > 0) {
-    const gr = ctx.createRadialGradient(cx, gy, 0, cx, gy, S * .95);
-    gr.addColorStop(0, `rgba(255,196,110,${Math.min(.5, .32 * glow)})`); gr.addColorStop(.4, `rgba(255,170,90,${.1 * glow})`); gr.addColorStop(1, 'rgba(255,160,80,0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  for (const p of parts) {
-    const tw = .7 + .3 * Math.sin(clock * p.sp * 2 + p.ph), sp = Math.min(1, Math.hypot(p.vx, p.vy) / (400 * U));
-    const a = (p.on ? .74 * p.dens * (1 + live * .5) : .38) * tw, r = p.r * U * (p.on ? 3.0 : 2.6) * (1 + sp * .6);
-    ctx.globalAlpha = Math.min(1, a); ctx.drawImage(sprites[p.c], p.x - r, p.y - r, r * 2, r * 2);
-  }
-  const big = Math.max(20, Math.min(W * .045, H * .056)), mid = Math.max(15, big * .6);
-  if (mode === 'start' || mode === 'calib') {
-    text('天国列车', W / 2, H * .4, big * 1.8, 900, '#ffe2a8', .95, true);
-    text('圣诞互动 · 请用你的声音一起讲这个故事', W / 2, H * .4 + big * 1.4, mid, 400, '#fff4dc', .75);
-    if (mode === 'start') text('点击屏幕开始（会请求使用麦克风）', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .55 + .35 * Math.sin(clock * 2.4));
-    else text('请全场安静 3 秒，正在听现场的声音……', W / 2, H * .72, mid * 1.1, 400, '#fff4dc', .85);
-    text('空格 下一步 · ← 重做这一步 · ↑↓ 灵敏度 · C 重新校准 · R 从头 · H 帮助 · F 全屏', W / 2, H - Math.max(24, H * .04), Math.max(12, mid * .6), 400, '#fff4dc', .4);
-  } else if (st >= 0) {
-    if (phase === 'story') {
-      const i = Math.min(s.story.length - 1, Math.floor(phT / STORY_LINE)), lt = phT - i * STORY_LINE;
-      text(s.story[i], W / 2, H * .86, big * 1.05, 600, '#fff4dc', fadeIn(lt, .2, 1) * (1 - fadeIn(lt, STORY_LINE - .7, STORY_LINE - .1)), true);
-    }
-    if (phase === 'listen' || (phase === 'done' && phT < .7)) {
-      const pa = phase === 'listen' ? fadeIn(phT, .1, .8) : 1 - phT / .7;
-      text(s.prompt, W / 2, H * .075, big * .82, 600, '#fff4dc', pa, true);
-      const pulse = 1 + .14 * lvl + .08 * beatFlash;
-      text(s.sound, W / 2, H * .165, big * 1.45 * pulse, 900, '#ffd98f', pa, true);
-      const right = s.kind === 'burst' ? `小羊 ${count} / ${s.count}` : s.kind === 'beat' ? `哐当 × ${count}` : s.kind === 'quiet' ? '越安静越好' : '';
-      meter(s.kind === 'quiet' ? '声音' : '音量', lvl, s.mark, pa, s.kind === 'quiet', right);
-    }
-    if (phase === 'done' && s.key !== 'shout') {
-      const ca = fadeIn(phT, .6, 1.5) * (st < STAGES.length - 1 ? 1 - fadeIn(phT, s.hold - .7, s.hold - .1) : 1);
-      (s.done || []).forEach((l, i) => text(l, W / 2, H * .86 + i * big * 1.3, big, 600, '#fff4dc', ca, true));
-      if (s.small) text(s.small, W / 2, H * .86 + big * 1.05, mid * .8, 400, '#fff4dc', ca * .7);
-    }
-    if (phase === 'done' && s.key === 'shout') {
-      for (const [a, b, l] of OUTRO) text(l, W / 2, H * .83, big, 600, '#fff4dc', fadeIn(phT, a, a + 1) * (1 - fadeIn(phT, b - .8, b)), true);
-      const dark = fadeIn(phT, 17, 21);
-      if (dark > 0) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = dark; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
-    }
-  }
-  if (clock < msgUntil) text(msg, W / 2, H * .985 - mid, Math.max(13, mid * .75), 400, '#ffe2a8', Math.min(1, (msgUntil - clock) * 2));
-  if (help) {
-    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .88; ctx.fillStyle = '#040918'; ctx.fillRect(16, 16, 360, 200);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#fff4dc'; ctx.font = `400 14px ${SERIF}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    [`麦克风：${micOk ? '已连接' : '未连接'}`, `现场 ${lastDb.toFixed(1)} dB · 底噪 ${floorDb.toFixed(1)} dB`, `音量 ${(lvl * 100).toFixed(0)}% · 灵敏度 ${sens >= 0 ? '+' : ''}${sens}`,
-      `第 ${st + 1}/${STAGES.length} 步（${phase}）· 进度 ${(prog * 100).toFixed(0)}%`, '空格/→ 下一步（声音不够时直接完成）', '← 重做这一步 · R 从头 · C 重新校准', '↑↓ 灵敏度 · F 全屏 · H 关闭']
-      .forEach((l, i) => ctx.fillText(l, 30, 42 + i * 24));
-    ctx.restore();
-  }
-}
-
-// ================= operator keys and touch =================
-window.addEventListener('keydown', e => {
-  const k = e.key;
-  if (k === ' ' || k === 'ArrowRight' || k === 'Enter' || k === 'PageDown') { e.preventDefault(); next(); }
-  else if (k === 'ArrowLeft' || k === 'PageUp') { if (mode === 'play') beginStage(Math.max(0, st)); }
-  else if (k === 'ArrowUp') { sens = Math.min(6, sens + 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更容易触发）`); }
-  else if (k === 'ArrowDown') { sens = Math.max(-6, sens - 1); say(`灵敏度 ${sens >= 0 ? '+' : ''}${sens}（更难触发）`); }
-  else if (k === 'r' || k === 'R') { if (mode === 'play') beginStage(0); }
-  else if (k === 'c' || k === 'C') { if (micOk) { mode = 'calib'; calib = []; calibFrom = clock; say('请全场安静 3 秒，正在重新校准'); } }
-  else if (k === 'h' || k === 'H') help = !help;
-  else if (k === 'f' || k === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (er) {} }
+$('guide').onclick=()=>$('help').showModal();
+$('close').onclick=()=>$('help').close();
+$('live').onclick=()=>prepare(false);$('demo').onclick=()=>prepare(true);
+$('full').onclick=full;$('sound').onclick=mute;
+window.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey||e.repeat||$('help').open)return;
+ const k=e.key.toLowerCase();
+ if(k==='r')reset();
+ if(k==='f')full();
+ if(k==='m')mute();
+ if(k==='h'){if(mode==='home')$('guide').click();else if(mode!=='end')$('stats').hidden=!$('stats').hidden}
+ if(k==='c'&&mode==='ready')calibrate();
+ if((k==='arrowup'||k==='arrowdown')&&analyser){
+  sensitivity=Math.min(6,Math.max(-6,sensitivity+(k==='arrowup'?1:-1)));toast('灵敏度 '+sensitivity)
+ }
+ if([' ','enter','arrowright','pagedown'].includes(k)){
+  if(mode==='home'&&e.target.tagName==='BUTTON'&&(k===' '||k==='enter'))return;
+  e.preventDefault();advance()
+ }
 });
-function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-cv.addEventListener('pointerdown', e => { if (mode === 'start') return startShow(); const [x, y] = pos(e); Object.assign(pointer, { x, y, on: true, t: clock, touch: e.pointerType !== 'mouse' }); });
-cv.addEventListener('pointermove', e => { const [x, y] = pos(e); Object.assign(pointer, { x, y, t: clock }); pointer.on = e.pointerType === 'mouse' || e.buttons > 0; cv.style.cursor = ''; });
-cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') { pointer.on = false; pointer.touch = false; } });
-cv.addEventListener('pointerleave', () => { pointer.on = false; });
+let longPress=false,down=null;
+cv.onpointerdown=e=>{
+ if(mode==='home'){spray(e.clientX/innerHeight*H,e.clientY/innerHeight*H,50);return}
+ down=[e.clientX,e.clientY];longPress=false;
+ pressTimer=setTimeout(()=>{longPress=true;reset()},2000)
+};
+cv.onpointermove=e=>{
+ point.x=e.clientX/innerHeight*H;point.y=e.clientY/innerHeight*H;point.t=t;
+ if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>12){clearTimeout(pressTimer);down=null}
+};
+cv.onpointerup=()=>{clearTimeout(pressTimer);if(down&&!longPress)advance();down=null};
+cv.onpointercancel=cv.onpointerleave=()=>{clearTimeout(pressTimer);down=null};
+window.addEventListener('pagehide',()=>reset());
 
-function init() {
-  sprites = COLORS.map(c => makeSprite(c.join(',')));
-  resize();
-  let last = performance.now();
-  window.addEventListener('resize', () => resize());
-  (function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); render(); requestAnimationFrame(loop); })(last);
-  window.__state = () => ({ mode, st, key: (STAGES[st] || {}).key, phase, prog: +prog.toFixed(2), count, scene });
-  window.__next = next;
+resize();window.addEventListener('resize',resize);
+let last=performance.now();
+function draw(now){
+ t=now*.001;dt=clip((now-last)*.001);last=now;
+ render(now);requestAnimationFrame(draw)
 }
-(document.fonts && document.fonts.load ? Promise.all([document.fonts.load(`900 100px ${SERIF}`), document.fonts.load(`600 40px ${SERIF}`)]).catch(() => {}) : Promise.resolve()).then(init);
-})();
-
+requestAnimationFrame(draw);
 </script>
 </body>
 </html>
